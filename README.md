@@ -1,6 +1,7 @@
 # Mesa de ayuda de servicios del campus (Tema 5)
 
-Programación Web · Universidad de Lima · 2026-2 · Proyecto 1 (solo interfaz, datos simulados en el navegador).
+Programación Web · Universidad de Lima · 2026-2 · Trabajo Final. El front consume su propia API REST
+([Proyecto_Mesa_De_Ayuda_Grupo_2_API](https://github.com/Zahir5a/Proyecto_Mesa_De_Ayuda_Grupo_2_API)), que guarda todo en PostgreSQL.
 
 Aplicación en React (Vite) con las historias del enunciado: cuenta y acceso, catálogo de servicios, registro y
 seguimiento de tickets, cola y asignación, atención y cierre, y encuesta de satisfacción.
@@ -18,12 +19,16 @@ seguimiento de tickets, cola y asignación, atención y cierre, y encuesta de sa
 
 ## Cómo levantar el proyecto
 
+Primero hay que levantar la API (ver su README): `npm run migrate` y `npm run dev` dejan la API en
+http://localhost:3005. Luego, en este proyecto:
+
 ```bash
 npm install
 npm run dev
 ```
 
-Abrir la dirección que indique Vite (normalmente http://localhost:5173).
+Abrir la dirección que indique Vite (normalmente http://localhost:5173). Para apuntar a otra API, copiar
+`.env.example` como `.env` y cambiar `VITE_API_URL` (en Vercel se define como variable de entorno).
 
 Otros comandos: `npm run lint` (revisa el código) y `npm run build` (empaqueta el proyecto).
 
@@ -40,17 +45,19 @@ src/
     tickets/     ModalReabrir (HU-3)
     cola/        Filtros, tabla, barra de lote y ventanas de asignación y prioridad (HU-4)
     atencion/    Ventanas de cambio de estado y de cierre (HU-5)
-  context/    AuthProvider (sesión) y ToastProvider (avisos)
-  hooks/      useAuth, useToast, useFormulario, useCatalogo, useTickets, useEncuestas, useCola, useAhora
-  services/   Capa de datos simulada sobre localStorage: almacen, usuarios, auth, invitaciones, catálogo, tickets, encuestas
-  data/       Semillas JSON, catálogos, menú por rol y textos públicos
+  context/    Un contexto y un Provider por recurso: Auth, Invitacion, Catalogo, Ticket, Encuesta y Toast
+  hooks/      useAuth, useInvitaciones, useCatalogo, useTickets, useEncuestas, useToast, useFormulario, useCola, useAhora
+  services/   api.js: cliente HTTP (fetch) hacia la API
+  data/       Constantes de la interfaz: estados de ticket, menú por rol y textos públicos
   pages/      auth/, publico/, cuenta/, errores/, rol/, usuario/, tecnico/, supervisor/
-  utils/      validaciones, formato, plazos, tiempos, etapas, conteos y exportación del catálogo
+  utils/      Cálculos sobre los datos recibidos: tickets, encuestas, catálogo, validaciones, formato, plazos y tiempos
 ```
 
-Las pantallas no tocan `localStorage`: piden todo a `services/`. En la segunda entrega solo se reescriben los servicios.
-Los datos que comparten varias historias (catálogo, tickets, encuestas) se leen con hooks (`useCatalogo`, `useTickets`,
-`useEncuestas`) que redibujan la pantalla cuando alguien los cambia.
+Flujo de los datos: la pantalla llama a una acción del Provider (por ejemplo `registrar` de `useTickets`), el Provider
+la envía a la API con `services/api.js` usando `async/await`, y al responder vuelve a pedir los datos y actualiza su
+estado. Cada Provider carga sus datos en un `useEffect` y los guarda con `useState`; todas las pantallas que usan el hook
+se redibujan solas. Mientras el catálogo, los tickets y las encuestas no terminan de llegar, el menú muestra un aviso de
+carga (o de error con un botón para reintentar).
 
 ## Rutas por historia
 
@@ -111,17 +118,17 @@ Los datos que comparten varias historias (catálogo, tickets, encuestas) se leen
 
 ## Datos de prueba
 
-Todas las cuentas de `src/data/usuarios.json` usan la contraseña `Ulima2026`:
+Los datos de prueba los carga `npm run migrate` en la API. Todas las cuentas usan la contraseña `Ulima2026`:
 
 - Usuario: `camila.quispe@aloe.ulima.edu.pe`
 - Técnico: `jparedes@ulima.edu.pe`
 - Supervisor: `lmendoza@ulima.edu.pe`
 
-Invitaciones de prueba: `/invitacion/inv-hloayza-2026` (técnico), `/invitacion/inv-supervisor-2026` (supervisor) e
+Invitaciones de prueba: `/invitacion/inv-garce-2026` (técnico), `/invitacion/inv-supervisor-2026` (supervisor) e
 `/invitacion/inv-vencida-2026` (vencida). El supervisor puede crear invitaciones nuevas desde "Técnicos por categoría".
 
-Las fechas de los tickets de ejemplo se calculan respecto al día en que se abre el proyecto, para que los plazos de
-atención, reapertura y encuesta sigan vigentes.
+Las fechas de los tickets de ejemplo se calculan respecto al momento en que se corre `npm run migrate`, para que los
+plazos de atención, reapertura y encuesta sigan vigentes.
 
 ## Diseño
 
@@ -137,21 +144,22 @@ En pantallas angostas (hasta 390 px) el menú pasa arriba y las tablas se despla
 
 ## Persistencia
 
-Todo vive en el navegador, en `localStorage` con prefijo `mda.` (usuarios, sesión, catálogo, tickets, encuestas e invitaciones).
-No hay servidor ni base de datos.
+Todos los datos (usuarios, invitaciones, catálogo, tickets, bitácora, historial y encuestas) viven en PostgreSQL y se
+leen y escriben solo a través de la API. El navegador guarda únicamente la sesión iniciada (`mda.usuario`), en
+`localStorage` si se marcó "Recordarme en este equipo" o en `sessionStorage` si no.
 
-- La primera vez que se abre el proyecto, las semillas de `src/data/*.json` se copian a `localStorage`.
-- Cada navegador y cada equipo tienen sus propios datos.
-- Las contraseñas se guardan sin cifrar porque es una simulación de la interfaz; en la segunda entrega las maneja el servidor.
-- Para reiniciar los datos de prueba, borra el almacenamiento del sitio (F12 → Application → Local Storage → Clear).
+- Las contraseñas se guardan cifradas en el servidor y nunca llegan al front.
+- Para reiniciar los datos de prueba, correr `npm run migrate` en la API.
 
 ## Cómo sumar una historia
 
-1. Crear las pantallas en `src/pages/<carpeta>/` y sus datos en `src/services/`.
-2. Registrar la ruta en `src/App.jsx`, dentro del bloque de su rol.
-3. Agregar la opción al menú en `src/data/navegacion.js` (`MENU_POR_ROL`).
+1. Crear los endpoints en la API (modelo, repositorio, servicio, controlador y ruta).
+2. Exponer las acciones en el Provider del recurso (o crear un contexto, Provider y hook nuevos).
+3. Crear las pantallas en `src/pages/<carpeta>/` usando el hook.
+4. Registrar la ruta en `src/App.jsx`, dentro del bloque de su rol.
+5. Agregar la opción al menú en `src/data/navegacion.js` (`MENU_POR_ROL`).
 
 ## Trabajo en equipo
 
-Una rama por historia (`feature/huN-...`) y los cambios entran a `main` mediante *pull request*. Cada integrante hizo
-sus commits desde su propia cuenta. Los mensajes describen qué se hizo.
+Una rama por cambio (`feature/...`) y los cambios entran a `main` mediante *pull request*. Los mensajes de commit
+describen qué se hizo.
