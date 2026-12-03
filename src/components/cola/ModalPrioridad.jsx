@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import Modal from '../ui/Modal'
 import Etiqueta from '../ui/Etiqueta'
-import { PRIORIDADES } from '../../data/contenidoPublico'
-import { useAuth } from '../../hooks/useAuth'
+import { useCatalogo } from '../../hooks/useCatalogo'
+import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { cambiarPrioridadTickets, estaEnCurso } from '../../services/ticketsService'
+import { estaEnCurso } from '../../utils/tickets'
 
-// Cambiar la prioridad de uno o varios tickets, con un motivo obligatorio (mockup 4.3).
 function ModalPrioridad({ seleccionados, onCerrar, onListo }) {
-    const { usuario } = useAuth()
+    const { prioridades } = useCatalogo()
+    const { cambiarPrioridad } = useTickets()
     const { exito, error } = useToast()
     const [nueva, setNueva] = useState(null)
     const [motivo, setMotivo] = useState('')
     const [intentado, setIntentado] = useState(false)
+    const [enviando, setEnviando] = useState(false)
 
     const unico = seleccionados.length === 1 ? seleccionados[0] : null
     const actuales = [...new Set(seleccionados.map((t) => t.prioridad))]
@@ -21,24 +22,25 @@ function ModalPrioridad({ seleccionados, onCerrar, onListo }) {
     const errorNueva = intentado && !nueva ? 'Selecciona la nueva prioridad.' : ''
     const errorMotivo = intentado && !motivo.trim() ? 'El motivo es obligatorio.' : ''
 
-    // Aviso del efecto del cambio sobre la cola y el tiempo esperado
     let aviso = null
-    const indice = (id) => PRIORIDADES.findIndex((p) => p.id === id)
+    const indice = (id) => prioridades.findIndex((p) => p.id === id)
     if (nueva && unico && unico.prioridad !== nueva) {
         const sube = indice(nueva) < indice(unico.prioridad)
-        const antes = PRIORIDADES[indice(unico.prioridad)].horas
-        const despues = PRIORIDADES[indice(nueva)].horas
+        const antes = prioridades[indice(unico.prioridad)].horas
+        const despues = prioridades[indice(nueva)].horas
         aviso = `${sube ? 'El ticket subirá al inicio de la cola' : 'El ticket bajará en la cola'} y su tiempo esperado pasará de ${antes} h a ${despues} h.`
     } else if (nueva && !unico) {
         aviso = `Se actualizarán la prioridad y el tiempo esperado de ${seleccionados.length} tickets.`
     }
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setIntentado(true)
         if (!nueva || !motivo.trim() || bloqueados.length > 0) return
 
-        const resultado = cambiarPrioridadTickets(seleccionados.map((t) => t.codigo), nueva, motivo, usuario)
+        setEnviando(true)
+        const resultado = await cambiarPrioridad(seleccionados.map((t) => t.codigo), nueva, motivo)
+        setEnviando(false)
         if (!resultado.ok) {
             error(resultado.mensaje)
             return
@@ -59,7 +61,7 @@ function ModalPrioridad({ seleccionados, onCerrar, onListo }) {
             acciones={(
                 <>
                     <button type="button" className="boton" onClick={onCerrar}>Cancelar</button>
-                    <button type="submit" form="form-prioridad" className="boton boton--primario" disabled={bloqueados.length > 0}>
+                    <button type="submit" form="form-prioridad" className="boton boton--primario" disabled={enviando || bloqueados.length > 0}>
                         Guardar prioridad
                     </button>
                 </>
@@ -83,7 +85,7 @@ function ModalPrioridad({ seleccionados, onCerrar, onListo }) {
                     <div>
                         <span className="campo__etiqueta">Nueva</span>
                         <div className="prioridad-grupo" role="radiogroup" aria-label="Nueva prioridad">
-                            {PRIORIDADES.map((p) => (
+                            {prioridades.map((p) => (
                                 <button key={p.id} type="button" role="radio" aria-checked={nueva === p.id}
                                     className={`prioridad-btn prioridad-${p.id}${nueva === p.id ? ' activo' : ''}`}
                                     onClick={() => setNueva(p.id)}>

@@ -21,25 +21,26 @@ function validar(v) {
     return errores
 }
 
-// Sección dentro de la tarjeta de Mi cuenta.
 function CambiarPassword() {
     const { cambiarPassword } = useAuth()
-    const { exito } = useToast()
+    const { exito, error } = useToast()
     const form = useFormulario(INICIAL, validar)
     const [errorActual, setErrorActual] = useState('')
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setErrorActual('')
         if (form.validarTodo() > 0) return
 
-        const resultado = cambiarPassword(form.valores.actual, form.valores.nueva)
+        const resultado = await cambiarPassword(form.valores.actual, form.valores.nueva)
 
         if (resultado.ok) {
             exito('Actualizaste tu contraseña.')
             form.reiniciar()
-        } else {
+        } else if (resultado.motivo === 'password_actual') {
             setErrorActual('La contraseña actual no es correcta.')
+        } else {
+            error(resultado.mensaje)
         }
     }
 

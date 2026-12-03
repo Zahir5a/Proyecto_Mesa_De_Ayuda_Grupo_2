@@ -4,7 +4,6 @@ import { formatearFecha } from '../../utils/formato'
 
 const MIN_MOTIVO = 10
 
-// Formulario del modal. Se crea de nuevo cada vez que el modal se abre, así empieza vacío.
 function FormularioReapertura({ onConfirmar, onCancelar }) {
     const [motivo, setMotivo] = useState('')
     const [intentado, setIntentado] = useState(false)
@@ -35,7 +34,6 @@ function FormularioReapertura({ onConfirmar, onCancelar }) {
     )
 }
 
-// Ventana para reabrir un ticket cerrado (HU-3): pide el motivo y recuerda el plazo.
 function ModalReabrir({ abierto, ticket, limite, onConfirmar, onCancelar }) {
     const ref = useRef(null)
 

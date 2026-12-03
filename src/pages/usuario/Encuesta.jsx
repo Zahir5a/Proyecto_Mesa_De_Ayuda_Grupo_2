@@ -5,16 +5,9 @@ import { useCatalogo } from '../../hooks/useCatalogo'
 import { useEncuestas } from '../../hooks/useEncuestas'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { buscarTecnico } from '../../services/catalogoService'
-import {
-    ASPECTOS,
-    ETIQUETA_PUNTAJE,
-    buscarEncuesta,
-    dentroDelPlazo,
-    guardarEncuesta,
-    limiteEncuesta,
-} from '../../services/encuestasService'
-import { buscarTicket } from '../../services/ticketsService'
+import { buscarTecnico } from '../../utils/catalogo'
+import { ASPECTOS, ETIQUETA_PUNTAJE, buscarEncuesta, dentroDelPlazo, limiteEncuesta } from '../../utils/encuestas'
+import { buscarTicket } from '../../utils/tickets'
 import { formatearFecha } from '../../utils/formato'
 import { formatearTiempo, horasDeAtencion } from '../../utils/etapas'
 import '../../components/ui/estadoVacio.css'
@@ -23,7 +16,6 @@ import './encuestas.css'
 
 const PUNTAJES = [1, 2, 3, 4, 5]
 
-// Fila de botones del 1 al 5; el elegido queda marcado.
 function Puntaje({ valor, onElegir, nombre, grande = false }) {
     return (
         <div className={grande ? 'puntaje puntaje--grande' : 'puntaje'} role="radiogroup" aria-label={nombre}>
@@ -39,8 +31,8 @@ function Puntaje({ valor, onElegir, nombre, grande = false }) {
 }
 
 function FormularioEncuesta({ ticket, encuesta }) {
-    const { usuario } = useAuth()
-    const { categorias, ambientes } = useCatalogo()
+    const { categorias, ambientes, tecnicos } = useCatalogo()
+    const { guardar } = useEncuestas()
     const { exito, error } = useToast()
     const navigate = useNavigate()
 
@@ -52,10 +44,11 @@ function FormularioEncuesta({ ticket, encuesta }) {
         comentario: encuesta ? encuesta.comentario : '',
     })
     const [intentado, setIntentado] = useState(false)
+    const [enviando, setEnviando] = useState(false)
 
     const categoria = categorias.find((c) => c.id === ticket.categoriaId)
     const ambiente = ambientes.find((a) => a.codigo === ticket.ambiente)
-    const tecnico = ticket.tecnicoId ? buscarTecnico(ticket.tecnicoId) : null
+    const tecnico = ticket.tecnicoId ? buscarTecnico(tecnicos, ticket.tecnicoId) : null
     const faltan = ['general', ...ASPECTOS.map((a) => a.id)].filter((id) => valores[id] === null)
     const tiempo = ticket.tiempoTotalAtencion ?? horasDeAtencion(ticket)
 
@@ -63,13 +56,15 @@ function FormularioEncuesta({ ticket, encuesta }) {
         setValores({ ...valores, [campo]: valor })
     }
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setIntentado(true)
         if (faltan.length > 0) return
 
-        const resultado = guardarEncuesta(ticket.codigo, valores, usuario)
+        setEnviando(true)
+        const resultado = await guardar(ticket.codigo, valores, encuesta)
         if (!resultado.ok) {
+            setEnviando(false)
             error(resultado.mensaje)
             return
         }
@@ -117,7 +112,7 @@ function FormularioEncuesta({ ticket, encuesta }) {
                     </div>
 
                     <div className="formulario__acciones">
-                        <button type="submit" className="boton boton--primario">{encuesta ? 'Guardar cambios' : 'Enviar encuesta'}</button>
+                        <button type="submit" className="boton boton--primario" disabled={enviando}>{encuesta ? 'Guardar cambios' : 'Enviar encuesta'}</button>
                         <Link to="/usuario/encuestas" className="boton boton--terciario">Responder después</Link>
                     </div>
                 </form>
@@ -142,12 +137,11 @@ function FormularioEncuesta({ ticket, encuesta }) {
     )
 }
 
-// Responder o editar la encuesta de un ticket cerrado (HU-6): una sola respuesta por ticket.
 function Encuesta() {
     const { codigo } = useParams()
     const { usuario } = useAuth()
-    const tickets = useTickets()
-    const encuestas = useEncuestas()
+    const { tickets } = useTickets()
+    const { encuestas } = useEncuestas()
 
     const ticket = buscarTicket(tickets, codigo)
     const encuesta = buscarEncuesta(encuestas, codigo)

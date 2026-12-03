@@ -1,8 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-// Ventana modal con título, contenido y botones de acción. Usa la etiqueta nativa <dialog>:
-// oscurece el fondo, mantiene el foco dentro y se cierra con Esc o al pulsar fuera.
-// Quien la usa la dibuja solo cuando hace falta (por eso siempre nace abierta).
 function Modal({ titulo, subtitulo, onCerrar, acciones, children }) {
     const ref = useRef(null)
 

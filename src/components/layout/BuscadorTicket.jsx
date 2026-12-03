@@ -6,7 +6,6 @@ import { rutaTicket } from '../../data/navegacion'
 
 const FORMATO_CODIGO = /^TCK-\d{4}-\d{5}$/
 
-// Buscador de la cabecera: lleva al detalle de un ticket a partir de su código.
 function BuscadorTicket() {
     const { usuario } = useAuth()
     const { aviso } = useToast()

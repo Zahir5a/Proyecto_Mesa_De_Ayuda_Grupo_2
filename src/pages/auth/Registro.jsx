@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useFormulario } from '../../hooks/useFormulario'
 import { useToast } from '../../hooks/useToast'
 import { rutaInicio } from '../../data/navegacion'
-import { UNIDADES, VINCULOS } from '../../data/catalogos'
-import { correoDisponible } from '../../services/usuariosService'
+import { VINCULOS } from '../../data/catalogos'
 import {
     validarConfirmacion,
     validarCorreoInstitucional,
@@ -27,7 +26,13 @@ const INICIAL = {
     terminos: false,
 }
 
-function validar(v) {
+const ESPERA_CORREO_MS = 400
+
+function normalizar(correo) {
+    return correo.trim().toLowerCase()
+}
+
+function validar(v, ocupados) {
     const errores = {}
 
     if (!v.nombres.trim()) errores.nombres = 'Los nombres son obligatorios.'
@@ -35,7 +40,7 @@ function validar(v) {
 
     const errorCorreo = validarCorreoInstitucional(v.correo)
     if (errorCorreo) errores.correo = errorCorreo
-    else if (!correoDisponible(v.correo)) errores.correo = 'Este correo ya tiene una cuenta.'
+    else if (ocupados.includes(normalizar(v.correo))) errores.correo = 'Este correo ya tiene una cuenta.'
 
     const errorTelefono = validarTelefono(v.telefono)
     if (errorTelefono) errores.telefono = errorTelefono
@@ -54,19 +59,46 @@ function validar(v) {
 }
 
 function Registro() {
-    const { registrar } = useAuth()
+    const { registrar, correoDisponible, obtenerUnidades } = useAuth()
     const { exito } = useToast()
-    const form = useFormulario(INICIAL, validar)
+    const [unidades, setUnidades] = useState([])
+    const [ocupados, setOcupados] = useState([])
+    const [libres, setLibres] = useState([])
+    const form = useFormulario(INICIAL, (v) => validar(v, ocupados))
     const [mensaje, setMensaje] = useState('')
     const navigate = useNavigate()
+    const correo = normalizar(form.valores.correo)
 
-    function enviar(e) {
+    useEffect(() => {
+        const cargar = async () => {
+            try {
+                setUnidades(await obtenerUnidades())
+            } catch {
+                setMensaje('No pudimos cargar las unidades. Recarga la página.')
+            }
+        }
+        cargar()
+    }, [obtenerUnidades])
+
+    useEffect(() => {
+        if (validarCorreoInstitucional(correo)) return undefined
+
+        const consulta = setTimeout(async () => {
+            const disponible = await correoDisponible(correo).catch(() => null)
+            if (disponible === true) setLibres((lista) => [...lista, correo])
+            if (disponible === false) setOcupados((lista) => [...lista, correo])
+        }, ESPERA_CORREO_MS)
+
+        return () => clearTimeout(consulta)
+    }, [correo, correoDisponible])
+
+    async function enviar(e) {
         e.preventDefault()
         setMensaje('')
         if (form.validarTodo() > 0) return
 
         const v = form.valores
-        const resultado = registrar({
+        const resultado = await registrar({
             nombres: v.nombres.trim(),
             apellidos: v.apellidos.trim(),
             correo: v.correo,
@@ -80,11 +112,14 @@ function Registro() {
             exito('Cuenta creada. Te damos la bienvenida, ' + resultado.usuario.nombres.split(' ')[0] + '.')
             navigate(rutaInicio(resultado.usuario.rol))
         } else {
-            setMensaje('No se pudo crear la cuenta. Prueba con otro correo.')
+            if (resultado.status === 409) {
+                setOcupados((lista) => [...lista, normalizar(v.correo)])
+            }
+            setMensaje(resultado.mensaje)
         }
     }
 
-    const correoValido = form.valores.correo !== '' && form.errores.correo === undefined
+    const correoValido = libres.includes(correo) && form.errores.correo === undefined
 
     return (
         <div className="auth auth--registro">
@@ -105,7 +140,7 @@ function Registro() {
                     <Campo etiqueta="Confirmar contraseña" tipo="password" autoComplete="new-password"
                         {...form.campo('confirmar')} />
                     <Campo etiqueta="Unidad o carrera" tipo="select" placeholder="Selecciona…"
-                        opciones={UNIDADES} {...form.campo('unidad')} />
+                        opciones={unidades} {...form.campo('unidad')} />
                     <Campo etiqueta="Vínculo con la universidad" tipo="select" placeholder="Selecciona…"
                         opciones={VINCULOS} {...form.campo('vinculo')} />
 

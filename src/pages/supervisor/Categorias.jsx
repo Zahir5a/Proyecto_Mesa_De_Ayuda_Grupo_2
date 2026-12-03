@@ -1,13 +1,11 @@
-// src/pages/supervisor/Categorias.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TablaCategoria from '../../components/categorias/TablaCategoria'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
-import { PRIORIDADES } from '../../data/contenidoPublico'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { cambiarEstadoCategoria, contarCategorias } from '../../services/catalogoService'
+import { contarCategorias } from '../../utils/catalogo'
 import { categoriasConAbiertos } from '../../utils/conteos'
 import { exportarCatalogo } from '../../utils/exportarCatalogo'
 import '../../components/ui/estadoVacio.css'
@@ -15,16 +13,15 @@ import './catalogo.css'
 
 function CategoriasPage() {
   const navigate = useNavigate()
-  // Los tickets abiertos por categoría salen de los tickets reales
-  const categorias = categoriasConAbiertos(useCatalogo().categorias, useTickets())
-  const { exito } = useToast()
+  const { categorias: catalogo, prioridades, cambiarEstadoCategoria } = useCatalogo()
+  const { tickets } = useTickets()
+  const categorias = categoriasConAbiertos(catalogo, tickets)
+  const { exito, error } = useToast()
 
-  // Estados para los filtros
   const [busqueda, setBusqueda] = useState('')
   const [soloActivas, setSoloActivas] = useState(true)
   const [prioridad, setPrioridad] = useState('todas')
 
-  // Categoría o subcategoría que se quiere desactivar y está pendiente de confirmación
   const [porDesactivar, setPorDesactivar] = useState(null)
 
   const { activas, subcategorias } = contarCategorias(categorias)
@@ -37,7 +34,6 @@ function CategoriasPage() {
   }
 
   function cambiarEstado(fila, activar) {
-    // Con tickets en curso hay que confirmar antes de desactivar
     if (!activar && fila.ticketsAbiertos > 0) {
       setPorDesactivar(fila)
       return
@@ -45,18 +41,21 @@ function CategoriasPage() {
     aplicarEstado(fila, activar)
   }
 
-  function aplicarEstado(fila, activar) {
-    cambiarEstadoCategoria(fila.id, activar)
-    exito(`${fila.esCategoria ? 'Categoría' : 'Subcategoría'} “${fila.nombre}” ${activar ? 'activada' : 'desactivada'}.`)
+  async function aplicarEstado(fila, activar) {
     setPorDesactivar(null)
+    const resultado = await cambiarEstadoCategoria(fila.id, activar)
+    if (!resultado.ok) {
+      error(resultado.mensaje)
+      return
+    }
+    exito(`${fila.esCategoria ? 'Categoría' : 'Subcategoría'} “${fila.nombre}” ${activar ? 'activada' : 'desactivada'}.`)
   }
 
   function exportar() {
-    exportarCatalogo(categorias)
+    exportarCatalogo(categorias, prioridades)
     exito('Exportamos el catálogo a un archivo CSV.')
   }
 
-  // Catálogo vacío: se invita a crear la primera categoría
   if (categorias.length === 0) {
     return (
       <div className="categorias-page">
@@ -78,7 +77,6 @@ function CategoriasPage() {
   return (
     <div className="categorias-page">
 
-      {/* 1. Encabezado */}
       <div className="page-header">
         <div className="page-title-group">
           <h1 className="page-title">Categorías de servicio</h1>
@@ -98,7 +96,6 @@ function CategoriasPage() {
         </div>
       </div>
 
-      {/* 2. Barra de filtros */}
       <div className="filtros-bar">
         <div className="filtros-izquierda">
           <input
@@ -125,7 +122,7 @@ function CategoriasPage() {
             onChange={(e) => setPrioridad(e.target.value)}
           >
             <option value="todas">Prioridad: todas</option>
-            {PRIORIDADES.map((p) => (
+            {prioridades.map((p) => (
               <option key={p.id} value={p.id}>{p.nombre}</option>
             ))}
           </select>
@@ -138,7 +135,6 @@ function CategoriasPage() {
         </div>
       </div>
 
-      {/* 3. Tabla */}
       <TablaCategoria
         categorias={categorias}
         busqueda={busqueda}
@@ -148,7 +144,6 @@ function CategoriasPage() {
         onCambiarEstado={cambiarEstado}
       />
 
-      {/* 4. Confirmación al desactivar algo con tickets en curso */}
       <ConfirmDialog
         abierto={porDesactivar !== null}
         titulo={`¿Desactivar “${porDesactivar ? porDesactivar.nombre : ''}”?`}

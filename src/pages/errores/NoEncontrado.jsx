@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import './errores.css'
 
-// Vista 404: se dibuja dentro del marco público (cabecera y pie).
 function NoEncontrado() {
     return (
         <div className="tarjeta estado-pagina estado-pagina--izquierda">

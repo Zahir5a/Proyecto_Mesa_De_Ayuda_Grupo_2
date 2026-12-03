@@ -1,4 +1,3 @@
-// Barra flotante con las acciones que se pueden aplicar a todos los tickets elegidos a la vez.
 function BarraLote({ cantidad, onAsignar, onPrioridad, onDevolver, onQuitar }) {
     return (
         <div className="barra-lote" role="region" aria-label="Acciones sobre la selección">

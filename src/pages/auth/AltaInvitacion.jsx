@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import { useFormulario } from '../../hooks/useFormulario'
+import { useInvitaciones } from '../../hooks/useInvitaciones'
 import { useToast } from '../../hooks/useToast'
 import { MAX_ESPECIALIDADES } from '../../data/catalogos'
 import { ETIQUETA_ROL, rutaInicio } from '../../data/navegacion'
-import { categoriasActivas } from '../../services/catalogoService'
-import { obtenerInvitacion, rechazarInvitacion } from '../../services/invitacionesService'
+import { categoriasActivas } from '../../utils/catalogo'
 import { validarConfirmacion, validarPassword, validarTelefono } from '../../utils/validaciones'
 import { formatearFecha } from '../../utils/formato'
 import Campo from '../../components/ui/Campo'
@@ -34,17 +35,16 @@ function InvitacionNoDisponible({ mensaje }) {
     )
 }
 
-// Solo se muestra con una invitación pendiente: así el formulario nace con los datos de la invitación.
 function FormularioInvitacion({ invitacion, token }) {
     const { activarInvitacion } = useAuth()
-    const { exito, info } = useToast()
+    const { rechazar: rechazarInvitacion } = useInvitaciones()
+    const { exito, info, error } = useToast()
     const navigate = useNavigate()
     const [errorGlobal, setErrorGlobal] = useState('')
     const [confirmandoRechazo, setConfirmandoRechazo] = useState(false)
 
     const esTecnico = invitacion.rol === 'tecnico'
-    // Solo se puede declarar especialidad en las categorías activas del catálogo (HU-2)
-    const categorias = categoriasActivas()
+    const categorias = categoriasActivas(useCatalogo().categorias)
 
     function validar(v) {
         const errores = {}
@@ -75,13 +75,13 @@ function FormularioInvitacion({ invitacion, token }) {
         }
     }
 
-    function activar(e) {
+    async function activar(e) {
         e.preventDefault()
         setErrorGlobal('')
         if (form.validarTodo() > 0) return
 
         const v = form.valores
-        const resultado = activarInvitacion(token, {
+        const resultado = await activarInvitacion(token, {
             telefono: v.telefono,
             password: v.password,
             especialidades: v.especialidades,
@@ -91,14 +91,19 @@ function FormularioInvitacion({ invitacion, token }) {
             exito('Cuenta activada. Te damos la bienvenida, ' + resultado.usuario.nombres.split(' ')[0] + '.')
             navigate(rutaInicio(resultado.usuario.rol))
         } else {
-            setErrorGlobal('No se pudo activar la cuenta: el correo ya está registrado o la invitación dejó de estar vigente.')
+            setErrorGlobal('No se pudo activar la cuenta. ' + resultado.mensaje)
         }
     }
 
-    function rechazar() {
-        rechazarInvitacion(token)
-        info('Rechazaste la invitación.')
-        navigate('/')
+    async function rechazar() {
+        try {
+            await rechazarInvitacion(token)
+            info('Rechazaste la invitación.')
+            navigate('/')
+        } catch (err) {
+            setConfirmandoRechazo(false)
+            error(err.message)
+        }
     }
 
     return (
@@ -107,7 +112,9 @@ function FormularioInvitacion({ invitacion, token }) {
             <span className="insignia">Invitación válida hasta el {formatearFecha(invitacion.venceEl + 'T12:00:00')}</span>
             <h1>Activa tu cuenta de {ETIQUETA_ROL[invitacion.rol].toLowerCase()}</h1>
             <p className="texto-aux">
-                {invitacion.invitadoPor} te invitó a la Mesa de Ayuda. Revisa tus datos, define tu contraseña
+                {invitacion.invitadoPor
+                    ? invitacion.invitadoPor.nombres + ' ' + invitacion.invitadoPor.apellidos
+                    : 'El área de Infraestructura'} te invitó a la Mesa de Ayuda. Revisa tus datos, define tu contraseña
                 {esTecnico && ' y elige tu especialidad'}.
             </p>
             {errorGlobal && <p className="alerta-error">{errorGlobal}</p>}
@@ -169,10 +176,38 @@ function FormularioInvitacion({ invitacion, token }) {
 
 function AltaInvitacion() {
     const { token } = useParams()
-    const [invitacion] = useState(() => obtenerInvitacion(token))
+    const { findOne } = useInvitaciones()
+    const [carga, setCarga] = useState({ token: null, invitacion: null, error: '' })
+
+    useEffect(() => {
+        const cargar = async () => {
+            try {
+                const encontrada = await findOne(token)
+                setCarga({ token, invitacion: encontrada, error: '' })
+            } catch (err) {
+                const mensaje = err.status === 404
+                    ? 'El enlace de invitación no es válido o fue modificado.'
+                    : 'No pudimos conectar con el servidor. Recarga la página.'
+                setCarga({ token, invitacion: null, error: mensaje })
+            }
+        }
+        cargar()
+    }, [token, findOne])
+
+    if (carga.token !== token) {
+        return (
+            <div className="auth auth--simple">
+                <div className="tarjeta tarjeta--formulario auth__tarjeta auth__tarjeta--recuperar">
+                    <p className="texto-aux">Cargando la invitación…</p>
+                </div>
+            </div>
+        )
+    }
+
+    const invitacion = carga.invitacion
 
     if (invitacion === null) {
-        return <InvitacionNoDisponible mensaje="El enlace de invitación no es válido o fue modificado." />
+        return <InvitacionNoDisponible mensaje={carga.error} />
     }
     if (invitacion.estado !== 'pendiente') {
         return <InvitacionNoDisponible mensaje={MENSAJES_ESTADO[invitacion.estado]} />

@@ -8,13 +8,10 @@ import TablaCola from '../../components/cola/TablaCola'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Paginacion from '../../components/ui/Paginacion'
 import { useAhora } from '../../hooks/useAhora'
-import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { FILAS_POR_PAGINA, useCola } from '../../hooks/useCola'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { listarTecnicos } from '../../services/catalogoService'
-import { devolverTickets } from '../../services/ticketsService'
 import '../../components/categorias/TablaCategoria.css'
 import '../../components/ui/estadoVacio.css'
 import '../usuario/tickets.css'
@@ -27,32 +24,28 @@ const RESUMEN = [
     { estado: 'resuelto', campo: 'resuelto', nombre: 'Resueltos hoy' },
 ]
 
-// Cola de atención del supervisor: filtros, orden, asignación, cambio de prioridad y acciones en lote (HU-4).
 function ColaAtencion() {
-    const { usuario } = useAuth()
-    const { categorias, ambientes } = useCatalogo()
-    const tickets = useTickets()
+    const { categorias, ambientes, tecnicos } = useCatalogo()
+    const { tickets, devolver: devolverTickets } = useTickets()
     const { exito, error, aviso } = useToast()
     const ahora = useAhora()
     const [parametros] = useSearchParams()
 
-    // "Bandejas de técnicos" enlaza aquí con ?tecnico=<id>
-    const tecnicoInicial = parametros.get('tecnico')
-    const cola = useCola(tickets, categorias, ahora, tecnicoInicial ? { tecnicoId: tecnicoInicial, estado: 'en_curso' } : {})
-    const [ventana, setVentana] = useState(null) // 'asignar' | 'prioridad' | 'devolver'
+    const tecnicoInicial = Number(parametros.get('tecnico'))
+    const cola = useCola(tickets, ahora, tecnicoInicial ? { tecnicoId: tecnicoInicial, estado: 'en_curso' } : {})
+    const [ventana, setVentana] = useState(null)
 
     const cantidad = cola.seleccionados.length
     const { resumen } = cola
-    const tecnicos = listarTecnicos()
 
     function terminar() {
         setVentana(null)
         cola.limpiarSeleccion()
     }
 
-    function devolver() {
-        const resultado = devolverTickets(cola.seleccionados.map((t) => t.codigo), usuario)
+    async function devolver() {
         setVentana(null)
+        const resultado = await devolverTickets(cola.seleccionados.map((t) => t.codigo))
         if (!resultado.ok) {
             error(resultado.mensaje)
             return

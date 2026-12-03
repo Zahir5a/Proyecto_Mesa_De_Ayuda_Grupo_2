@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Etiqueta from '../../components/ui/Etiqueta'
-import { PRIORIDADES } from '../../data/contenidoPublico'
 import { MAX_DESCRIPCION, MAX_EVIDENCIA_MB } from '../../data/tickets'
 import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { categoriasActivas } from '../../services/catalogoService'
-import { buscarDuplicado, registrarTicket } from '../../services/ticketsService'
+import { categoriasActivas, nombrePrioridad } from '../../utils/catalogo'
+import { buscarDuplicado } from '../../utils/tickets'
 import { tiempoRelativo } from '../../utils/plazos'
 import './tickets.css'
 
@@ -25,8 +24,9 @@ const TIPOS_EVIDENCIA = ['image/jpeg', 'image/png']
 
 function NuevoTicket() {
     const { usuario } = useAuth()
-    const { ambientes } = useCatalogo()
-    const tickets = useTickets()
+    const catalogo = useCatalogo()
+    const { ambientes, prioridades } = catalogo
+    const { tickets, registrar } = useTickets()
     const { error } = useToast()
     const navigate = useNavigate()
     const selectorArchivo = useRef(null)
@@ -37,9 +37,9 @@ function NuevoTicket() {
     const [intentado, setIntentado] = useState(false)
     const [buscado, setBuscado] = useState(false)
     const [arrastrando, setArrastrando] = useState(false)
+    const [enviando, setEnviando] = useState(false)
 
-    // Solo se ofrecen las categorías y subcategorías activas del catálogo (HU-2)
-    const categorias = categoriasActivas()
+    const categorias = categoriasActivas(catalogo.categorias)
     const categoria = categorias.find((c) => c.id === form.categoriaId)
     const subcategoria = categoria ? categoria.subcategorias.find((s) => s.id === form.subcategoriaId) : undefined
     const ambiente = ambientes.find((a) => a.codigo === form.ambiente.trim().toUpperCase())
@@ -49,12 +49,12 @@ function NuevoTicket() {
         setForm({ ...form, [campo]: valor })
     }
 
-    function elegirCategoria(id) {
-        setForm({ ...form, categoriaId: id, subcategoriaId: '', prioridad: 'media' })
+    function elegirCategoria(valor) {
+        setForm({ ...form, categoriaId: valor ? Number(valor) : '', subcategoriaId: '', prioridad: 'media' })
     }
 
-    // La prioridad se sugiere según la subcategoría, pero el usuario puede cambiarla
-    function elegirSubcategoria(id) {
+    function elegirSubcategoria(valor) {
+        const id = valor ? Number(valor) : ''
         const sub = categoria.subcategorias.find((s) => s.id === id)
         setForm({ ...form, subcategoriaId: id, prioridad: sub ? sub.prioridad : form.prioridad })
     }
@@ -79,7 +79,6 @@ function NuevoTicket() {
         elegirArchivo(e.dataTransfer.files[0])
     }
 
-    // Errores por campo; solo se muestran después de intentar registrar
     const errores = {}
     if (!form.categoriaId) errores.categoriaId = 'Elige una categoría.'
     if (form.categoriaId && !form.subcategoriaId) errores.subcategoriaId = 'Elige una subcategoría.'
@@ -91,22 +90,23 @@ function NuevoTicket() {
     const cantidadErrores = Object.keys(errores).length
     const mostrar = (campo) => (intentado ? errores[campo] : undefined)
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setIntentado(true)
         if (cantidadErrores > 0) return
 
-        const resultado = registrarTicket({ ...form, evidencia: evidencia ? evidencia.name : '' }, usuario)
+        setEnviando(true)
+        const resultado = await registrar({ ...form, evidencia: evidencia ? evidencia.name : '' })
         if (!resultado.ok) {
-            error('No pudimos registrar el ticket. Revisa tu conexión e inténtalo otra vez.')
+            setEnviando(false)
+            error(resultado.mensaje)
             return
         }
         navigate(`/usuario/tickets/${resultado.ticket.codigo}/registrado`)
     }
 
-    // Tiempo esperado: el de la subcategoría si se mantiene su prioridad; si no, el de la prioridad elegida
-    const prioridadElegida = PRIORIDADES.find((p) => p.id === form.prioridad)
-    const horas = subcategoria && subcategoria.prioridad === form.prioridad ? subcategoria.tiempoEsperado : prioridadElegida.horas
+    const prioridadElegida = prioridades.find((p) => p.id === form.prioridad)
+    const horas = subcategoria && subcategoria.prioridad === form.prioridad ? subcategoria.tiempoEsperado : prioridadElegida ? prioridadElegida.horas : 0
 
     return (
         <div>
@@ -120,7 +120,7 @@ function NuevoTicket() {
                     <span>
                         Ya existe un ticket abierto para <strong className="codigo">{duplicado.ambiente}</strong> en{' '}
                         {categoria ? categoria.nombre : 'esa categoría'}: <strong className="codigo">{duplicado.codigo}</strong>, registrado{' '}
-                        {tiempoRelativo(duplicado.registradoEn)}. Revísalo antes de crear otro.
+                        {tiempoRelativo(duplicado.createdAt)}. Revísalo antes de crear otro.
                     </span>
                     {duplicado.usuarioId === usuario.id && (
                         <Link to={`/usuario/tickets/${duplicado.codigo}`} className="boton boton--aviso boton--chico">
@@ -189,7 +189,7 @@ function NuevoTicket() {
                             <div className="tickets__prioridad">
                                 <Etiqueta tipo="prioridad" valor={form.prioridad} />
                                 <select id="prioridad" value={form.prioridad} onChange={(e) => cambiar('prioridad', e.target.value)}>
-                                    {PRIORIDADES.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                                    {prioridades.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                                 </select>
                             </div>
                             <p className="campo__mensaje">
@@ -245,7 +245,7 @@ function NuevoTicket() {
                     </div>
 
                     <div className="formulario__acciones">
-                        <button type="submit" className="boton boton--primario">Registrar ticket</button>
+                        <button type="submit" className="boton boton--primario" disabled={enviando}>{enviando ? 'Registrando…' : 'Registrar ticket'}</button>
                         <button type="button" className="boton" onClick={() => navigate('/usuario')}>Cancelar</button>
                     </div>
                 </form>
@@ -265,7 +265,7 @@ function NuevoTicket() {
                         <strong>Tiempo esperado para esta categoría</strong>
                         <p>
                             {subcategoria
-                                ? `Prioridad ${prioridadElegida.nombre.toLowerCase()}: atención dentro de ${horas} horas hábiles desde el registro.`
+                                ? `Prioridad ${nombrePrioridad(prioridades, form.prioridad).toLowerCase()}: atención dentro de ${horas} horas hábiles desde el registro.`
                                 : 'Elige una subcategoría para ver el tiempo de atención esperado.'}
                         </p>
                     </div>

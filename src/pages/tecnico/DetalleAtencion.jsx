@@ -9,15 +9,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { buscarTecnico } from '../../services/catalogoService'
-import {
-    agregarEntradaBitacora,
-    buscarTicket,
-    estaEnCurso,
-    puedeAtender,
-    puedeVerAtencion,
-} from '../../services/ticketsService'
-import { buscarPorId } from '../../services/usuariosService'
+import { buscarTecnico } from '../../utils/catalogo'
+import { buscarTicket, estaEnCurso, puedeAtender, puedeVerAtencion } from '../../utils/tickets'
 import { formatearFecha, formatearFechaHora, formatearHora } from '../../utils/formato'
 import { formatearTiempo, horasDeAtencion, lineaDeTiempo } from '../../utils/etapas'
 import { textoPlazo } from '../../utils/tiempos'
@@ -44,13 +37,12 @@ function inicialesDe(nombre) {
     return nombre.split(' ').slice(0, 2).map((palabra) => palabra[0]).join('').toUpperCase()
 }
 
-// Atención de un ticket (HU-5). El técnico asignado registra la bitácora, cambia el estado y cierra;
-// el supervisor ve la misma pantalla como vista consolidada, sin poder modificar nada.
 function DetalleAtencion() {
     const { codigo } = useParams()
     const { usuario } = useAuth()
-    const { categorias, ambientes } = useCatalogo()
-    const tickets = useTickets()
+    const catalogo = useCatalogo()
+    const { categorias, ambientes } = catalogo
+    const { tickets, comentar } = useTickets()
     const { exito, error } = useToast()
     const ahora = useAhora()
 
@@ -58,7 +50,8 @@ function DetalleAtencion() {
     const [tipo, setTipo] = useState('publico')
     const [texto, setTexto] = useState('')
     const [errorTexto, setErrorTexto] = useState('')
-    const [ventana, setVentana] = useState(null) // 'estado' | 'cierre'
+    const [ventana, setVentana] = useState(null)
+    const [enviando, setEnviando] = useState(false)
 
     const esSupervisor = usuario.rol === 'supervisor'
     const base = esSupervisor ? '/supervisor/cola' : '/tecnico/tickets'
@@ -80,8 +73,8 @@ function DetalleAtencion() {
     const categoria = categorias.find((c) => c.id === ticket.categoriaId)
     const subcategoria = categoria ? categoria.subcategorias.find((s) => s.id === ticket.subcategoriaId) : undefined
     const ambiente = ambientes.find((a) => a.codigo === ticket.ambiente)
-    const tecnico = ticket.tecnicoId ? buscarTecnico(ticket.tecnicoId) : null
-    const solicitante = ticket.usuarioId ? buscarPorId(ticket.usuarioId) : null
+    const tecnico = ticket.tecnicoId ? buscarTecnico(catalogo.tecnicos, ticket.tecnicoId) : null
+    const solicitante = ticket.usuario
     const puedeEditar = puedeAtender(ticket, usuario)
     const hayTransiciones = (TRANSICIONES[ticket.estado] ?? []).length > 0
     const sePuedeCerrar = ['en_atencion', 'resuelto'].includes(ticket.estado)
@@ -102,13 +95,19 @@ function DetalleAtencion() {
     const eventos = lineaDeTiempo(ticket, ahora)
     const resumenHistorial = eventos
         .filter((e) => ['abierto', 'asignado', 'en_atencion', 'en_espera', 'resuelto', 'cerrado'].includes(e.tipo))
-        .map((e) => `${ETIQUETA_EVENTO[e.tipo]} ${formatearHora(e.fecha)}`)
+        .map((e) => `${ETIQUETA_EVENTO[e.tipo]} ${formatearHora(e.createdAt)}`)
         .join(' → ')
-    const plazo = textoPlazo(ticket, categorias, ahora, formatearFecha)
+    const plazo = textoPlazo(ticket, catalogo, ahora, formatearFecha)
 
-    function guardarEntrada(e) {
+    async function guardarEntrada(e) {
         e.preventDefault()
-        const resultado = agregarEntradaBitacora(ticket.codigo, usuario, texto, tipo)
+        if (!texto.trim()) {
+            setErrorTexto('El comentario es obligatorio.')
+            return
+        }
+        setEnviando(true)
+        const resultado = await comentar(ticket.codigo, texto, tipo)
+        setEnviando(false)
         if (!resultado.ok) {
             setErrorTexto(resultado.mensaje)
             if (!resultado.campo) error(resultado.mensaje)
@@ -184,7 +183,7 @@ function DetalleAtencion() {
                                     <p className="bitacora__autor">
                                         <span className={`avatar avatar--pequeno avatar--${b.rol}`} aria-hidden="true">{inicialesDe(b.autor)}</span>
                                         <strong>{b.autor}</strong>
-                                        <span className="texto-aux">{ETIQUETA_ROL[b.rol]} · {formatearFechaHora(b.fecha)}</span>
+                                        <span className="texto-aux">{ETIQUETA_ROL[b.rol]} · {formatearFechaHora(b.createdAt)}</span>
                                         <span className={b.tipo === 'interno' ? 'bitacora__tipo bitacora__tipo--interno' : 'bitacora__tipo'}>
                                             {b.tipo === 'interno' ? 'Nota interna · no visible para el usuario' : 'Comentario público'}
                                         </span>
@@ -218,7 +217,7 @@ function DetalleAtencion() {
                                     onChange={(e) => { setTexto(e.target.value); setErrorTexto('') }} />
                                 {errorTexto && <p className="campo__mensaje campo__mensaje--error">{errorTexto}</p>}
                             </div>
-                            <button type="submit" className={tipo === 'interno' ? 'boton boton--aviso' : 'boton boton--primario'}>
+                            <button type="submit" disabled={enviando} className={tipo === 'interno' ? 'boton boton--aviso' : 'boton boton--primario'}>
                                 {tipo === 'interno' ? 'Guardar nota interna' : 'Guardar comentario'}
                             </button>
                         </form>
@@ -236,7 +235,7 @@ function DetalleAtencion() {
                             <div><dt>Teléfono</dt><dd>{solicitante && solicitante.telefono ? solicitante.telefono : '—'}</dd></div>
                             <div><dt>Subcategoría</dt><dd>{subcategoria ? subcategoria.nombre : '—'}</dd></div>
                             <div><dt>Técnico</dt><dd>{tecnico ? `${tecnico.nombres} ${tecnico.apellidos}` : 'Sin asignar'}</dd></div>
-                            <div><dt>Registrado</dt><dd>{formatearFechaHora(ticket.registradoEn)}</dd></div>
+                            <div><dt>Registrado</dt><dd>{formatearFechaHora(ticket.createdAt)}</dd></div>
                         </dl>
                         <blockquote className="atencion__cita">«{ticket.descripcion}»</blockquote>
                     </section>
@@ -258,7 +257,7 @@ function DetalleAtencion() {
                     <section className="tarjeta">
                         <h2>Historial reciente</h2>
                         <p className="texto-aux">
-                            {resumenHistorial} · {formatearTiempo((ahora - new Date(ticket.registradoEn)) / 60000)} transcurridos
+                            {resumenHistorial} · {formatearTiempo((ahora - new Date(ticket.createdAt)) / 60000)} transcurridos
                         </p>
                     </section>
 
@@ -278,7 +277,7 @@ function DetalleAtencion() {
 
             {ventana === 'estado' && <ModalEstado ticket={ticket} onCerrar={() => setVentana(null)} onListo={() => setVentana(null)} />}
             {ventana === 'cierre' && (
-                <ModalCierre ticket={ticket} categorias={categorias} onCerrar={() => setVentana(null)} onListo={() => setVentana(null)} />
+                <ModalCierre ticket={ticket} onCerrar={() => setVentana(null)} onListo={() => setVentana(null)} />
             )}
         </div>
     )

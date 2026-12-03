@@ -1,21 +1,23 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import { useEncuestas } from '../../hooks/useEncuestas'
 import { useTickets } from '../../hooks/useTickets'
-import { buscarTecnico } from '../../services/catalogoService'
-import { dentroDelPlazo, encuestasDeUsuario, limiteEncuesta, promedio } from '../../services/encuestasService'
-import { buscarTicket, esperaEncuesta, ticketsDeUsuario } from '../../services/ticketsService'
+import { buscarTecnico } from '../../utils/catalogo'
+import { dentroDelPlazo, encuestasDeUsuario, limiteEncuesta, promedio } from '../../utils/encuestas'
+import { buscarTicket, esperaEncuesta, ticketsDeUsuario } from '../../utils/tickets'
 import { formatearFecha } from '../../utils/formato'
 import '../../components/categorias/TablaCategoria.css'
 import '../../components/ui/estadoVacio.css'
 import '../usuario/tickets.css'
 import './encuestas.css'
 
-// Listado de las encuestas que respondió el usuario, con el plazo para editarlas (HU-6).
 function MisEncuestas() {
     const { usuario } = useAuth()
-    const tickets = useTickets()
-    const respondidas = encuestasDeUsuario(useEncuestas(), usuario.id).sort((a, b) => new Date(b.respondidaEn) - new Date(a.respondidaEn))
+    const { tickets } = useTickets()
+    const { encuestas } = useEncuestas()
+    const { tecnicos } = useCatalogo()
+    const respondidas = encuestasDeUsuario(encuestas, usuario.id).sort((a, b) => new Date(b.respondidaEn) - new Date(a.respondidaEn))
     const pendientes = ticketsDeUsuario(tickets, usuario.id).filter(esperaEncuesta)
     const media = promedio(respondidas.map((e) => e.general))
 
@@ -59,7 +61,7 @@ function MisEncuestas() {
                             <tbody>
                                 {respondidas.map((e) => {
                                     const ticket = buscarTicket(tickets, e.codigo)
-                                    const tecnico = e.tecnicoId ? buscarTecnico(e.tecnicoId) : null
+                                    const tecnico = e.tecnicoId ? buscarTecnico(tecnicos, e.tecnicoId) : null
                                     const editable = ticket !== null && dentroDelPlazo(ticket)
                                     return (
                                         <tr key={e.codigo}>

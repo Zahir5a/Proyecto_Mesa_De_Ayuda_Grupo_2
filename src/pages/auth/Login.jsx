@@ -5,14 +5,12 @@ import { useFormulario } from '../../hooks/useFormulario'
 import { useToast } from '../../hooks/useToast'
 import { rutaInicio } from '../../data/navegacion'
 import { CONTACTO } from '../../data/contenidoPublico'
-import { MINUTOS_BLOQUEO } from '../../services/authService'
-import { obtenerTickets, resumenDeTickets } from '../../services/ticketsService'
 import { REGEX_CORREO } from '../../utils/validaciones'
 import { formatearHora } from '../../utils/formato'
 import Campo, { CampoCasilla } from '../../components/ui/Campo'
 import './auth.css'
 
-const ESPERA_MS = 600
+const MINUTOS_BLOQUEO = 15
 
 function validar(v) {
     const errores = {}
@@ -23,14 +21,7 @@ function validar(v) {
 }
 
 function mensajeBienvenida(usuario) {
-    const nombre = usuario.nombres.split(' ')[0]
-    if (usuario.rol === 'usuario') {
-        const resumen = resumenDeTickets(obtenerTickets(), usuario.id)
-        const abiertos = resumen.ticketsAbiertos + (resumen.ticketsAbiertos === 1 ? ' ticket abierto' : ' tickets abiertos')
-        const encuestas = resumen.encuestaPendiente + (resumen.encuestaPendiente === 1 ? ' encuesta pendiente' : ' encuestas pendientes')
-        return 'Hola, ' + nombre + '. Tienes ' + abiertos + ' y ' + encuestas + '.'
-    }
-    return 'Hola, ' + nombre + '. Iniciaste sesión correctamente.'
+    return 'Hola, ' + usuario.nombres.split(' ')[0] + '. Iniciaste sesión correctamente.'
 }
 
 function Login() {
@@ -41,28 +32,27 @@ function Login() {
     const [cargando, setCargando] = useState(false)
     const navigate = useNavigate()
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setFallo(null)
         if (form.validarTodo() > 0) return
 
         setCargando(true)
-        setTimeout(() => {
-            const v = form.valores
-            const resultado = iniciarSesion(v.correo, v.password, v.recordar)
+        const v = form.valores
+        const resultado = await iniciarSesion(v.correo, v.password, v.recordar)
 
-            if (resultado.ok) {
-                exito(mensajeBienvenida(resultado.usuario))
-                navigate(rutaInicio(resultado.usuario.rol))
-            } else {
-                setFallo(resultado)
-                setCargando(false)
-            }
-        }, ESPERA_MS)
+        if (resultado.ok) {
+            exito(mensajeBienvenida(resultado.usuario))
+            navigate(rutaInicio(resultado.usuario.rol))
+        } else {
+            setFallo(resultado)
+            setCargando(false)
+        }
     }
 
     const password = form.campo('password')
     const credencialesMalas = fallo !== null && fallo.motivo === 'credenciales'
+    const otroError = fallo !== null && !['credenciales', 'bloqueo_temporal', 'bloqueada', 'cuenta_inactiva'].includes(fallo.motivo)
 
     return (
         <div className="auth auth--login">
@@ -72,14 +62,16 @@ function Login() {
 
                 {credencialesMalas && (
                     <p className="alerta-error">
-                        Correo o contraseña incorrectos. Te quedan {fallo.intentosRestantes} intentos antes del
-                        bloqueo temporal.
+                        Correo o contraseña incorrectos.
+                        {fallo.intentosRestantes !== undefined &&
+                            ` Te quedan ${fallo.intentosRestantes} intentos antes del bloqueo temporal.`}
                     </p>
                 )}
+                {otroError && <p className="alerta-error">{fallo.mensaje}</p>}
                 {fallo !== null && fallo.motivo === 'bloqueo_temporal' && (
                     <>
                         <p className="alerta-aviso">
-                            Cuenta bloqueada por {MINUTOS_BLOQUEO} minutos tras cinco intentos fallidos. Podrás
+                            Cuenta bloqueada por {fallo.minutos ?? MINUTOS_BLOQUEO} minutos tras cinco intentos fallidos. Podrás
                             ingresar a las {formatearHora(fallo.hasta)} o restablecer tu contraseña ahora.
                         </p>
                         <div className="formulario__acciones">

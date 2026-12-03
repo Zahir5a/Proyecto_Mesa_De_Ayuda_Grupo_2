@@ -5,7 +5,6 @@ import Paginacion from '../../components/ui/Paginacion'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { crearAmbiente, editarAmbiente, eliminarAmbiente } from '../../services/catalogoService'
 import { ambientesConAbiertos } from '../../utils/conteos'
 import '../../components/categorias/TablaCategoria.css'
 import './catalogo.css'
@@ -18,9 +17,10 @@ function unicos(lista) {
 }
 
 function Ambientes() {
-    // Los tickets abiertos por ambiente salen de los tickets reales
-    const ambientes = ambientesConAbiertos(useCatalogo().ambientes, useTickets())
-    const { exito } = useToast()
+    const { ambientes: catalogo, crearAmbiente, editarAmbiente, eliminarAmbiente } = useCatalogo()
+    const { tickets } = useTickets()
+    const ambientes = ambientesConAbiertos(catalogo, tickets)
+    const { exito, error } = useToast()
 
     const [busqueda, setBusqueda] = useState('')
     const [sede, setSede] = useState('todas')
@@ -28,7 +28,6 @@ function Ambientes() {
     const [tipo, setTipo] = useState('todos')
     const [paginaActual, setPaginaActual] = useState(1)
 
-    // Modal de alta o edición: null = cerrado, 'nuevo' = alta, o el ambiente que se edita
     const [modal, setModal] = useState(null)
     const [porEliminar, setPorEliminar] = useState(null)
 
@@ -56,20 +55,25 @@ function Ambientes() {
         setPaginaActual(1)
     }
 
-    function guardar(datos) {
+    async function guardar(datos) {
         const editando = modal !== 'nuevo'
-        const resultado = editando ? editarAmbiente(modal.codigo, datos) : crearAmbiente(datos)
-        if (!resultado.ok) return resultado
+        const resultado = editando ? await editarAmbiente(modal.id, datos) : await crearAmbiente(datos)
+        if (!resultado.ok) {
+            if (resultado.motivo !== 'codigo_repetido') error(resultado.mensaje)
+            return resultado
+        }
 
         exito(`Ambiente ${datos.codigo.trim().toUpperCase()} ${editando ? 'actualizado' : 'registrado'} correctamente.`)
         setModal(null)
         return resultado
     }
 
-    function eliminar() {
-        eliminarAmbiente(porEliminar.codigo, porEliminar.ticketsAbiertos)
-        exito(`Ambiente ${porEliminar.codigo} eliminado.`)
+    async function eliminar() {
+        const ambiente = porEliminar
         setPorEliminar(null)
+        const resultado = await eliminarAmbiente(ambiente.id)
+        if (resultado.ok) exito(`Ambiente ${ambiente.codigo} eliminado.`)
+        else error(resultado.mensaje)
     }
 
     const sedesTexto = sedes.length === 1 ? `en el ${sedes[0]}` : `en ${sedes.length} sedes`
@@ -135,7 +139,7 @@ function Ambientes() {
                             </tr>
                         )}
                         {filasPagina.map((a) => (
-                            <tr key={a.codigo}>
+                            <tr key={a.id}>
                                 <td className="codigo-ambiente">{a.codigo}</td>
                                 <td>{a.tipo}</td>
                                 <td>{a.pabellon}</td>

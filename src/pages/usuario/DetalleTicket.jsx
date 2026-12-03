@@ -3,8 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import ModalReabrir from '../../components/tickets/ModalReabrir'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Etiqueta from '../../components/ui/Etiqueta'
-import { PRIORIDADES } from '../../data/contenidoPublico'
-import { buscarTecnico } from '../../services/catalogoService'
+import { buscarTecnico } from '../../utils/catalogo'
 import { MAX_DESCRIPCION } from '../../data/tickets'
 import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
@@ -12,16 +11,13 @@ import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
 import {
     admiteComentarios,
-    agregarComentario,
     buscarTicket,
-    cancelarTicket,
     encuestaPendiente,
     estaEnCurso,
     limiteReapertura,
     puedeCancelar,
     puedeReabrir,
-    reabrirTicket,
-} from '../../services/ticketsService'
+} from '../../utils/tickets'
 import { formatearFecha, formatearFechaHora, formatearHora } from '../../utils/formato'
 import { calcularLimite } from '../../utils/plazos'
 import { horasEsperadas } from '../../utils/tiempos'
@@ -51,8 +47,9 @@ function inicialesDe(nombre) {
 function DetalleTicket() {
     const { codigo } = useParams()
     const { usuario } = useAuth()
-    const { categorias } = useCatalogo()
-    const tickets = useTickets()
+    const catalogo = useCatalogo()
+    const { categorias } = catalogo
+    const { tickets, comentar, cancelar: cancelarTicket, reabrir: reabrirTicket } = useTickets()
     const { exito, error } = useToast()
     const campoComentario = useRef(null)
 
@@ -60,6 +57,7 @@ function DetalleTicket() {
     const [errorComentario, setErrorComentario] = useState('')
     const [cancelando, setCancelando] = useState(false)
     const [reabriendo, setReabriendo] = useState(false)
+    const [enviando, setEnviando] = useState(false)
 
     const ticket = buscarTicket(tickets, codigo)
 
@@ -75,23 +73,26 @@ function DetalleTicket() {
     }
 
     const categoria = categorias.find((c) => c.id === ticket.categoriaId)
-    const tecnico = ticket.tecnicoId ? buscarTecnico(ticket.tecnicoId) : null
+    const tecnico = ticket.tecnicoId ? buscarTecnico(catalogo.tecnicos, ticket.tecnicoId) : null
     const nombreTecnico = tecnico ? tecnico.nombres + ' ' + tecnico.apellidos : null
     const subcategoria = categoria ? categoria.subcategorias.find((s) => s.id === ticket.subcategoriaId) : undefined
-    const limite = calcularLimite(ticket.registradoEn, horasEsperadas(ticket, categorias, PRIORIDADES))
-    const mismoDia = new Date(limite).toDateString() === new Date(ticket.registradoEn).toDateString()
+    const limite = calcularLimite(ticket.createdAt, horasEsperadas(ticket, catalogo))
+    const mismoDia = new Date(limite).toDateString() === new Date(ticket.createdAt).toDateString()
     const publicas = ticket.bitacora.filter((b) => b.tipo === 'publico')
     const encuesta = ticket.encuestaPendiente ? encuestaPendiente(tickets, usuario.id) : null
     const limiteReabrir = limiteReapertura(ticket)
 
-    function enviarComentario(e) {
+    async function enviarComentario(e) {
         e.preventDefault()
         if (comentario.trim().length < 5) {
             setErrorComentario('Escribe al menos 5 caracteres.')
             return
         }
-        if (!agregarComentario(ticket.codigo, usuario, comentario)) {
-            error('No pudimos enviar tu comentario. Inténtalo otra vez.')
+        setEnviando(true)
+        const resultado = await comentar(ticket.codigo, comentario)
+        setEnviando(false)
+        if (!resultado.ok) {
+            error(resultado.mensaje)
             return
         }
         setComentario('')
@@ -99,23 +100,21 @@ function DetalleTicket() {
         exito('Enviamos tu comentario al equipo técnico.')
     }
 
-    function cancelar() {
-        const resultado = cancelarTicket(ticket.codigo, usuario)
+    async function cancelar() {
         setCancelando(false)
+        const resultado = await cancelarTicket(ticket.codigo)
         if (resultado.ok) exito(`Cancelaste el ticket ${ticket.codigo}.`)
-        else error('No se pudo cancelar: el ticket ya fue asignado.')
+        else error(resultado.mensaje)
     }
 
-    function reabrir(motivo) {
-        const resultado = reabrirTicket(ticket.codigo, usuario, motivo)
+    async function reabrir(motivo) {
         setReabriendo(false)
+        const resultado = await reabrirTicket(ticket.codigo, motivo)
         if (resultado.ok) exito(`Reabriste el ticket ${ticket.codigo}.`)
-        else if (resultado.motivo === 'fuera_de_plazo') error('Ya pasó el plazo para reabrir este ticket.')
-        else error('No pudimos reabrir el ticket. Inténtalo otra vez.')
+        else error(resultado.mensaje)
     }
 
-    // Línea de tiempo: lo que ya pasó, y lo que falta mientras el ticket siga en curso
-    const eventos = [...ticket.historial].sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+    const eventos = [...ticket.historial].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
     const pendientes = estaEnCurso(ticket) ? PASOS.filter((p) => !eventos.some((e) => e.tipo === p)) : []
 
     return (
@@ -183,7 +182,7 @@ function DetalleTicket() {
                                 <p className="bitacora__autor">
                                     <span className={`avatar avatar--pequeno avatar--${b.rol}`} aria-hidden="true">{inicialesDe(b.autor)}</span>
                                     <strong>{b.autor}</strong>
-                                    <span className="texto-aux">{ETIQUETA_ROL[b.rol]} · {formatearFechaHora(b.fecha)}</span>
+                                    <span className="texto-aux">{ETIQUETA_ROL[b.rol]} · {formatearFechaHora(b.createdAt)}</span>
                                 </p>
                                 <p>{b.texto}</p>
                             </li>
@@ -201,7 +200,7 @@ function DetalleTicket() {
                                 {errorComentario && <p className="campo__mensaje campo__mensaje--error">{errorComentario}</p>}
                             </div>
                             <div className="detalle__envio">
-                                <button type="submit" className="boton boton--primario">Enviar comentario</button>
+                                <button type="submit" className="boton boton--primario" disabled={enviando}>Enviar comentario</button>
                                 <span className="texto-aux">Las notas internas del equipo técnico no se muestran aquí.</span>
                             </div>
                         </form>
@@ -217,7 +216,7 @@ function DetalleTicket() {
                             <div><dt>Categoría</dt><dd>{categoria ? categoria.nombre : ticket.categoriaId}</dd></div>
                             <div><dt>Subcategoría</dt><dd>{subcategoria ? subcategoria.nombre : '—'}</dd></div>
                             <div><dt>Ambiente</dt><dd className="codigo">{ticket.ambiente}</dd></div>
-                            <div><dt>Registrado</dt><dd>{formatearFechaHora(ticket.registradoEn)}</dd></div>
+                            <div><dt>Registrado</dt><dd>{formatearFechaHora(ticket.createdAt)}</dd></div>
                             <div><dt>Técnico asignado</dt><dd>{nombreTecnico ?? 'Sin asignar'}</dd></div>
                             <div>
                                 <dt>Atención esperada</dt>
@@ -234,7 +233,7 @@ function DetalleTicket() {
                                 <li key={i} className={`linea__paso linea__paso--${e.tipo === 'en_atencion' || e.tipo === 'en_espera' ? 'activo' : 'hecho'}`}>
                                     <strong>{ETIQUETA_EVENTO[e.tipo]}</strong>
                                     <span className="texto-aux">
-                                        {formatearFechaHora(e.fecha)} · {e.tipo === 'abierto' ? 'registrado por ti' : e.autor}
+                                        {formatearFechaHora(e.createdAt)} · {e.tipo === 'abierto' ? 'registrado por ti' : e.autor}
                                     </span>
                                 </li>
                             ))}

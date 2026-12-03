@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
 import { useFormulario } from '../../hooks/useFormulario'
 import { useToast } from '../../hooks/useToast'
-import { restablecerPassword } from '../../services/authService'
 import { REGEX_CORREO, validarConfirmacion, validarPassword } from '../../utils/validaciones'
 import Campo from '../../components/ui/Campo'
 import IndicadorFuerza from '../../components/ui/IndicadorFuerza'
@@ -31,9 +31,8 @@ function formatoCuenta(segundos) {
     return Math.floor(segundos / 60) + ':' + String(segundos % 60).padStart(2, '0')
 }
 
-// Flujo de tres pasos en una sola dirección. No se envían correos reales: el paso 2 ofrece un botón
-// que simula abrir el enlace. Por seguridad, el paso 2 se muestra exista o no la cuenta.
 function RecuperarPassword() {
+    const { restablecerPassword } = useAuth()
     const { exito, info } = useToast()
     const navigate = useNavigate()
     const [paso, setPaso] = useState(1)
@@ -43,7 +42,6 @@ function RecuperarPassword() {
     const formCorreo = useFormulario({ correo: '' }, validarCorreo)
     const formClave = useFormulario({ password: '', confirmar: '' }, validarClave)
 
-    // La cuenta regresiva solo corre mientras estamos en el paso 2.
     useEffect(() => {
         if (paso !== 2) return undefined
         const id = setInterval(() => setSegundos((s) => Math.max(0, s - 1)), 1000)
@@ -62,18 +60,18 @@ function RecuperarPassword() {
         info('Enviamos un nuevo enlace a tu correo.')
     }
 
-    function guardar(e) {
+    async function guardar(e) {
         e.preventDefault()
         setErrorGlobal('')
         if (formClave.validarTodo() > 0) return
 
-        const resultado = restablecerPassword(formCorreo.valores.correo, formClave.valores.password)
+        const resultado = await restablecerPassword(formCorreo.valores.correo, formClave.valores.password)
 
         if (resultado.ok) {
             exito('Contraseña actualizada. Ya puedes iniciar sesión.')
             navigate('/login')
         } else {
-            setErrorGlobal('El enlace ya no es válido. Solicita uno nuevo.')
+            setErrorGlobal(resultado.mensaje)
         }
     }
 

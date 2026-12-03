@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ConfirmDialog from '../ui/ConfirmDialog'
-import { PRIORIDADES } from '../../data/contenidoPublico'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import './FormularioCategoria.css'
 
 const VACIO = {
@@ -13,10 +13,6 @@ const VACIO = {
   activa: true,
 }
 
-// Formulario para crear o editar una categoría o subcategoría.
-// - inicial: los datos a editar (si no viene, es un alta)
-// - categoriasPadre: categorías de primer nivel para el selector
-// - onGuardar(datos): guarda y devuelve el resultado del servicio
 function FormularioCategoria({
   inicial = null,
   ticketsAbiertos = 0,
@@ -26,10 +22,12 @@ function FormularioCategoria({
   onEliminar,
 }) {
   const editando = inicial !== null
+  const { prioridades } = useCatalogo()
   const [form, setForm] = useState(inicial ?? VACIO)
   const [errores, setErrores] = useState({})
   const [mostrarErrorGeneral, setMostrarErrorGeneral] = useState(false)
   const [confirmarEliminar, setConfirmarEliminar] = useState(false)
+  const [guardando, setGuardando] = useState(false)
 
   const titulo = form.padreId
     ? editando ? 'Editar subcategoría' : 'Nueva subcategoría'
@@ -56,7 +54,7 @@ function FormularioCategoria({
     return nuevosErrores
   }
 
-  const handleGuardar = () => {
+  const handleGuardar = async () => {
     const nuevosErrores = validar()
     if (Object.keys(nuevosErrores).length > 0) {
       setErrores(nuevosErrores)
@@ -64,7 +62,9 @@ function FormularioCategoria({
       return
     }
 
-    const resultado = onGuardar(form)
+    setGuardando(true)
+    const resultado = await onGuardar(form)
+    setGuardando(false)
     if (resultado && !resultado.ok && resultado.motivo === 'nombre_repetido') {
       setErrores({ nombre: 'Ya existe una categoría con ese nombre en este nivel.' })
       setMostrarErrorGeneral(true)
@@ -75,7 +75,6 @@ function FormularioCategoria({
 
   return (
     <div className="categoria-form-page">
-      {/* Breadcrumb */}
       <div className="breadcrumb">
         <Link to="/supervisor/categorias" className="breadcrumb-link">Categorías</Link>
         <span className="breadcrumb-sep">·</span>
@@ -91,10 +90,8 @@ function FormularioCategoria({
       )}
 
       <div className="form-layout">
-        {/* Formulario principal */}
         <div className="form-card">
           <div className="form-grid">
-            {/* NOMBRE */}
             <div className={`form-group ${errores.nombre ? 'con-error' : ''}`}>
               <label className="form-label" htmlFor="nombre">NOMBRE</label>
               <input
@@ -108,7 +105,6 @@ function FormularioCategoria({
               {errores.nombre && <span className="form-error">{errores.nombre}</span>}
             </div>
 
-            {/* CATEGORÍA PADRE */}
             <div className="form-group">
               <label className="form-label" htmlFor="padreId">CATEGORÍA PADRE</label>
               <select
@@ -130,11 +126,10 @@ function FormularioCategoria({
               </span>
             </div>
 
-            {/* PRIORIDAD POR DEFECTO */}
             <div className="form-group">
               <label className="form-label">PRIORIDAD POR DEFECTO</label>
               <div className="prioridad-grupo">
-                {PRIORIDADES.map((p) => (
+                {prioridades.map((p) => (
                   <button
                     key={p.id}
                     type="button"
@@ -150,7 +145,6 @@ function FormularioCategoria({
               </div>
             </div>
 
-            {/* TIEMPO ESPERADO */}
             <div className={`form-group ${errores.tiempoEsperado ? 'con-error' : ''}`}>
               <label className="form-label" htmlFor="tiempoEsperado">TIEMPO ESPERADO (HORAS)</label>
               <input
@@ -166,7 +160,6 @@ function FormularioCategoria({
               )}
             </div>
 
-            {/* DESCRIPCIÓN */}
             <div className="form-group full-width">
               <label className="form-label" htmlFor="descripcion">DESCRIPCIÓN</label>
               <textarea
@@ -182,7 +175,6 @@ function FormularioCategoria({
               </span>
             </div>
 
-            {/* CHECKBOX ACTIVA */}
             <div className="form-group full-width">
               <label className="checkbox-label">
                 <input
@@ -195,10 +187,9 @@ function FormularioCategoria({
             </div>
           </div>
 
-          {/* Botones de acción */}
           <div className="form-actions">
-            <button type="button" className="btn btn-primary" onClick={handleGuardar}>
-              Guardar categoría
+            <button type="button" className="btn btn-primary" disabled={guardando} onClick={handleGuardar}>
+              {guardando ? 'Guardando…' : 'Guardar categoría'}
             </button>
             <button type="button" className="btn btn-secondary" onClick={onCancelar}>
               Cancelar
@@ -221,7 +212,6 @@ function FormularioCategoria({
           )}
         </div>
 
-        {/* Panel lateral informativo */}
         <aside className="form-sidebar">
           <div className="sidebar-card">
             <h3 className="sidebar-title">Efecto del tiempo esperado</h3>
@@ -231,7 +221,7 @@ function FormularioCategoria({
             <div className="sidebar-divider"></div>
             <h4 className="sidebar-subtitle">REFERENCIA ACTUAL</h4>
             <p className="sidebar-ref">
-              {PRIORIDADES.map((p) => `${p.nombre} ${p.horas} h`).join(' · ')} hábiles
+              {prioridades.map((p) => `${p.nombre} ${p.horas} h`).join(' · ')} hábiles
             </p>
           </div>
         </aside>

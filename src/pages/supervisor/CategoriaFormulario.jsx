@@ -3,34 +3,31 @@ import FormularioCategoria from '../../components/categorias/FormularioCategoria
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import {
-    buscarCategoria,
-    crearCategoria,
-    editarCategoria,
-    eliminarCategoria,
-} from '../../services/catalogoService'
-import { estaEnCurso } from '../../services/ticketsService'
+import { buscarCategoria } from '../../utils/catalogo'
+import { estaEnCurso } from '../../utils/tickets'
 import './catalogo.css'
 
-// Alta (/supervisor/categorias/nueva) y edición (/supervisor/categorias/:id) de una categoría o subcategoría.
 function CategoriaFormulario() {
-    const { id } = useParams()
+    const { id: parametro } = useParams()
+    const id = parametro ? Number(parametro) : null
     const navigate = useNavigate()
-    const { categorias } = useCatalogo()
-    const tickets = useTickets()
+    const { categorias, crearCategoria, editarCategoria, eliminarCategoria } = useCatalogo()
+    const { tickets } = useTickets()
     const { exito, error } = useToast()
     const volver = () => navigate('/supervisor/categorias')
 
-    const encontrada = id ? buscarCategoria(id) : null
-    // Tickets en curso de esta categoría o subcategoría (los reales, no el número guardado)
+    const encontrada = id ? buscarCategoria(categorias, id) : null
     const abiertos = tickets.filter((t) => estaEnCurso(t) && (t.categoriaId === id || t.subcategoriaId === id)).length
     if (id && encontrada === null) {
         return <Navigate to="/supervisor/categorias" replace />
     }
 
-    function guardar(datos) {
-        const resultado = id ? editarCategoria(id, datos) : crearCategoria(datos)
-        if (!resultado.ok) return resultado
+    async function guardar(datos) {
+        const resultado = id ? await editarCategoria(id, datos) : await crearCategoria(datos)
+        if (!resultado.ok) {
+            if (resultado.motivo !== 'nombre_repetido') error(resultado.mensaje)
+            return resultado
+        }
 
         const tipo = datos.padreId ? 'Subcategoría' : 'Categoría'
         exito(`${tipo} “${datos.nombre.trim()}” ${id ? 'actualizada' : 'creada'} correctamente.`)
@@ -38,17 +35,16 @@ function CategoriaFormulario() {
         return resultado
     }
 
-    function eliminar() {
-        const resultado = eliminarCategoria(id, abiertos)
+    async function eliminar() {
+        const resultado = await eliminarCategoria(id)
         if (resultado.ok) {
             exito(`“${encontrada.categoria.nombre}” se eliminó del catálogo.`)
         } else {
-            error('No se puede eliminar: tiene tickets en curso.')
+            error(resultado.mensaje)
         }
         volver()
     }
 
-    // Datos del formulario cuando se edita
     const inicial = encontrada && {
         nombre: encontrada.categoria.nombre,
         padreId: encontrada.padre ? encontrada.padre.id : '',

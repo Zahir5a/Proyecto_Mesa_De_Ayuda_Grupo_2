@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import Modal from '../ui/Modal'
 import { MAX_TEXTO, TRANSICIONES, nombreEstado } from '../../data/tickets'
-import { useAuth } from '../../hooks/useAuth'
+import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { cambiarEstadoTicket } from '../../services/ticketsService'
 
-// Estados que se muestran en la lista y lo que significa cada uno (mockup 5.3).
 const OPCIONES = [
     { id: 'en_atencion', detalle: 'se empieza o se retoma el trabajo' },
     { id: 'en_espera', detalle: 'falta un repuesto o depende de un tercero' },
@@ -13,24 +11,28 @@ const OPCIONES = [
     { id: 'abierto', detalle: 'vuelve al inicio de la cola' },
 ]
 
-// Cambiar el estado de un ticket: solo se pueden elegir las transiciones permitidas desde el estado actual.
 function ModalEstado({ ticket, onCerrar, onListo }) {
-    const { usuario } = useAuth()
+    const { cambiarEstado } = useTickets()
     const { exito } = useToast()
     const [estado, setEstado] = useState('')
     const [motivo, setMotivo] = useState('')
     const [retorno, setRetorno] = useState('')
     const [errores, setErrores] = useState({})
+    const [enviando, setEnviando] = useState(false)
 
     const permitidos = TRANSICIONES[ticket.estado] ?? []
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         if (!estado) {
             setErrores({ estado: 'Elige el nuevo estado.' })
             return
         }
-        const resultado = cambiarEstadoTicket(ticket.codigo, estado, { motivoEspera: motivo, retornoEstimado: retorno }, usuario)
+        const fecha = new Date(retorno)
+        const retornoEstimado = retorno && !Number.isNaN(fecha.getTime()) ? fecha.toISOString() : retorno
+        setEnviando(true)
+        const resultado = await cambiarEstado(ticket.codigo, estado, { motivoEspera: motivo, retornoEstimado })
+        setEnviando(false)
         if (!resultado.ok) {
             setErrores({ [resultado.campo ?? 'general']: resultado.mensaje })
             return
@@ -47,7 +49,7 @@ function ModalEstado({ ticket, onCerrar, onListo }) {
             acciones={(
                 <>
                     <button type="button" className="boton" onClick={onCerrar}>Cancelar</button>
-                    <button type="submit" form="form-estado" className="boton boton--primario">Guardar estado</button>
+                    <button type="submit" form="form-estado" className="boton boton--primario" disabled={enviando}>Guardar estado</button>
                 </>
             )}
         >

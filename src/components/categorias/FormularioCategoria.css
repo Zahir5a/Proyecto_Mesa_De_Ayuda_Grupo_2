@@ -1,11 +1,8 @@
-/* src/components/categorias/NuevaSubcategoria.css */
-
 .nueva-subcategoria-page {
   width: 100%;
   text-align: left;
 }
 
-/* Breadcrumb */
 .breadcrumb {
   font-size: 14px;
   color: var(--text-muted);
@@ -49,7 +46,6 @@
   margin-bottom: 20px;
 }
 
-/* Layout: formulario + sidebar */
 .form-layout {
   display: flex;
   gap: 24px;
@@ -66,7 +62,6 @@
   text-align: left;
 }
 
-/* Grid del formulario */
 .form-grid {
   display: flex;
   flex-wrap: wrap;
@@ -102,7 +97,6 @@
   text-align: left;
 }
 
-/* Inputs del formulario */
 .form-card .form-input,
 .form-card .form-select,
 .form-card .form-textarea {
@@ -142,7 +136,6 @@
   text-align: left;
 }
 
-/* Botones de prioridad */
 .prioridad-grupo {
   display: flex;
   gap: 8px;
@@ -193,7 +186,6 @@
   border-color: #3B82F6;
 }
 
-/* Checkbox */
 .checkbox-label {
   display: flex;
   align-items: center;
@@ -209,7 +201,6 @@
   height: 16px;
 }
 
-/* Botones de acción */
 .form-actions {
   display: flex;
   gap: 12px;
@@ -248,7 +239,6 @@
   background-color: var(--bg);
 }
 
-/* Sidebar */
 .form-sidebar {
   width: 280px;
   flex-shrink: 0;

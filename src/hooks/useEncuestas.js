@@ -1,7 +1,10 @@
-import { useSyncExternalStore } from 'react'
-import { obtenerEncuestas, suscribir } from '../services/encuestasService'
+import { useContext } from 'react'
+import { EncuestaContext } from '../context/encuesta-context'
 
-// Devuelve todas las encuestas y se vuelve a dibujar cuando alguien las cambia.
 export function useEncuestas() {
-    return useSyncExternalStore(suscribir, obtenerEncuestas)
+    const contexto = useContext(EncuestaContext)
+    if (!contexto) {
+        throw new Error('useEncuestas debe usarse dentro de <EncuestaProvider>')
+    }
+    return contexto
 }

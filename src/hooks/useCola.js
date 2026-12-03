@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
-import { PRIORIDADES } from '../data/contenidoPublico'
 import { nombreEstado } from '../data/tickets'
-import { buscarTecnico } from '../services/catalogoService'
-import { estaEnCurso } from '../services/ticketsService'
+import { useCatalogo } from './useCatalogo'
+import { buscarTecnico, nombrePrioridad } from '../utils/catalogo'
+import { estaEnCurso } from '../utils/tickets'
 import { fueraDePlazo } from '../utils/tiempos'
 
 export const FILAS_POR_PAGINA = 10
@@ -10,17 +10,16 @@ export const FILAS_POR_PAGINA = 10
 const INICIALES = { texto: '', prioridad: 'todas', estado: 'en_curso', categoriaId: 'todas', ambiente: 'todos', tecnicoId: 'todos' }
 const SIN_FILTROS = { ...INICIALES, estado: 'todos' }
 
-const ordenPrioridad = (id) => PRIORIDADES.findIndex((p) => p.id === id)
-const masAntiguo = (a, b) => new Date(a.registradoEn) - new Date(b.registradoEn)
+const masAntiguo = (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
 
-// Milisegundos que lleva un ticket esperando que alguien lo atienda (solo los que aún no están en atención).
 function esperaSinAtencion(ticket, ahora) {
     if (ticket.estado !== 'abierto' && ticket.estado !== 'reabierto') return 0
-    return ahora - new Date(ticket.registradoEn)
+    return ahora - new Date(ticket.createdAt)
 }
 
-// Filtros, orden, paginación y selección de la cola de atención. No toca datos: recibe los tickets.
-export function useCola(tickets, categorias, ahora, inicial = {}) {
+export function useCola(tickets, ahora, inicial = {}) {
+    const catalogo = useCatalogo()
+    const { categorias, prioridades, tecnicos } = catalogo
     const [filtros, setFiltros] = useState({ ...INICIALES, ...inicial })
     const [orden, setOrden] = useState('antiguedad')
     const [pagina, setPagina] = useState(1)
@@ -42,6 +41,7 @@ export function useCola(tickets, categorias, ahora, inicial = {}) {
 
     const filtrados = useMemo(() => {
         const texto = filtros.texto.trim().toLowerCase()
+        const ordenPrioridad = (id) => prioridades.findIndex((p) => p.id === id)
         const comparar = {
             antiguedad: masAntiguo,
             reciente: (a, b) => masAntiguo(b, a),
@@ -62,7 +62,7 @@ export function useCola(tickets, categorias, ahora, inicial = {}) {
                 return true
             })
             .sort(comparar)
-    }, [tickets, filtros, orden, ahora])
+    }, [tickets, filtros, orden, ahora, prioridades])
 
     const totalPaginas = Math.max(1, Math.ceil(filtrados.length / FILAS_POR_PAGINA))
     const paginaActual = Math.min(pagina, totalPaginas)
@@ -95,25 +95,24 @@ export function useCola(tickets, categorias, ahora, inicial = {}) {
             resuelto: tickets.filter((t) => t.estado === 'resuelto' && t.resueltoEn && new Date(t.resueltoEn).toDateString() === hoy).length,
             enCola: enCurso.length,
             sinAsignar: enCurso.filter((t) => !t.tecnicoId).length,
-            fueraDePlazo: tickets.filter((t) => fueraDePlazo(t, categorias, ahora)).length,
+            fueraDePlazo: tickets.filter((t) => fueraDePlazo(t, catalogo, ahora)).length,
         }
-    }, [tickets, categorias, ahora])
+    }, [tickets, catalogo, ahora])
 
-    // Filtros activos, cada uno se puede quitar con ×
     const chips = useMemo(() => {
         const lista = []
         if (filtros.texto.trim()) lista.push({ clave: 'texto', texto: `Búsqueda: ${filtros.texto.trim()}`, vacio: '' })
-        if (filtros.prioridad !== 'todas') lista.push({ clave: 'prioridad', texto: `Prioridad: ${PRIORIDADES.find((p) => p.id === filtros.prioridad).nombre.toLowerCase()}`, vacio: 'todas' })
+        if (filtros.prioridad !== 'todas') lista.push({ clave: 'prioridad', texto: `Prioridad: ${nombrePrioridad(prioridades, filtros.prioridad).toLowerCase()}`, vacio: 'todas' })
         if (filtros.estado !== 'todos') lista.push({ clave: 'estado', texto: `Estado: ${filtros.estado === 'en_curso' ? 'en curso' : nombreEstado(filtros.estado).toLowerCase()}`, vacio: 'todos' })
         if (filtros.categoriaId !== 'todas') lista.push({ clave: 'categoriaId', texto: `Categoría: ${(categorias.find((c) => c.id === filtros.categoriaId) ?? { nombre: filtros.categoriaId }).nombre}`, vacio: 'todas' })
         if (filtros.ambiente !== 'todos') lista.push({ clave: 'ambiente', texto: `Ambiente: ${filtros.ambiente}`, vacio: 'todos' })
         if (filtros.tecnicoId === 'sin_asignar') lista.push({ clave: 'tecnicoId', texto: 'Técnico: sin asignar', vacio: 'todos' })
         else if (filtros.tecnicoId !== 'todos') {
-            const tecnico = buscarTecnico(filtros.tecnicoId)
+            const tecnico = buscarTecnico(tecnicos, filtros.tecnicoId)
             lista.push({ clave: 'tecnicoId', texto: `Técnico: ${tecnico ? tecnico.nombres + ' ' + tecnico.apellidos : filtros.tecnicoId}`, vacio: 'todos' })
         }
         return lista
-    }, [filtros, categorias])
+    }, [filtros, categorias, prioridades, tecnicos])
 
     return {
         filtros, cambiarFiltro, limpiarFiltros, chips, orden, setOrden,

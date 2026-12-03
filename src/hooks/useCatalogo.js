@@ -1,7 +1,10 @@
-import { useSyncExternalStore } from 'react'
-import { obtenerCatalogo, suscribir } from '../services/catalogoService'
+import { useContext } from 'react'
+import { CatalogoContext } from '../context/catalogo-context'
 
-// Devuelve el catálogo y se vuelve a dibujar cuando alguien lo cambia (otra pantalla o el menú).
 export function useCatalogo() {
-    return useSyncExternalStore(suscribir, obtenerCatalogo)
+    const contexto = useContext(CatalogoContext)
+    if (!contexto) {
+        throw new Error('useCatalogo debe usarse dentro de <CatalogoProvider>')
+    }
+    return contexto
 }

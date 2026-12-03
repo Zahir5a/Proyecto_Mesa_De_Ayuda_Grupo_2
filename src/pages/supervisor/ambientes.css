@@ -14,7 +14,6 @@
   text-decoration: none;
 }
 
-/* Modal de alta y edición de ambiente */
 .modal--ancho {
   width: min(560px, calc(100vw - 32px));
 }

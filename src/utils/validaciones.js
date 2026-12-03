@@ -33,7 +33,6 @@ export function validarConfirmacion(password, confirmacion) {
     return ''
 }
 
-// 0 = vacía, 1 = débil (no cumple la regla), 2 = media, 3 = segura.
 export const ETIQUETA_FUERZA = ['', 'Débil', 'Media', 'Segura']
 
 export function fuerzaPassword(valor) {

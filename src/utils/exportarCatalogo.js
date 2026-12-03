@@ -1,22 +1,16 @@
-import { PRIORIDADES } from '../data/contenidoPublico'
+import { nombrePrioridad } from './catalogo'
 
-function nombrePrioridad(id) {
-    return PRIORIDADES.find((p) => p.id === id).nombre
-}
-
-// Entre comillas, para que una coma dentro del nombre no parta la columna.
 function celda(texto) {
     return '"' + String(texto).replaceAll('"', '""') + '"'
 }
 
-// Descarga el catálogo como CSV (se abre en Excel). Una fila por categoría o subcategoría.
-export function exportarCatalogo(categorias) {
+export function exportarCatalogo(categorias, prioridades) {
     const filas = [['Categoría', 'Subcategoría', 'Prioridad', 'Tiempo esperado (h hábiles)', 'Tickets abiertos', 'Estado']]
 
     categorias.forEach((cat) => {
-        filas.push([cat.nombre, '', nombrePrioridad(cat.prioridad), cat.tiempoEsperado, cat.ticketsAbiertos, cat.estado])
+        filas.push([cat.nombre, '', nombrePrioridad(prioridades, cat.prioridad), cat.tiempoEsperado, cat.ticketsAbiertos, cat.estado])
         cat.subcategorias.forEach((sub) => {
-            filas.push([cat.nombre, sub.nombre, nombrePrioridad(sub.prioridad), sub.tiempoEsperado, sub.ticketsAbiertos, sub.estado])
+            filas.push([cat.nombre, sub.nombre, nombrePrioridad(prioridades, sub.prioridad), sub.tiempoEsperado, sub.ticketsAbiertos, sub.estado])
         })
     })
 

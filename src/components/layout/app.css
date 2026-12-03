@@ -4,7 +4,6 @@
     flex-direction: column;
 }
 
-/* ---------- Cabecera ---------- */
 .app__cabecera {
     height: 60px;
     display: grid;
@@ -134,7 +133,6 @@
     white-space: nowrap;
 }
 
-/* ---------- Cuerpo y menú lateral ---------- */
 .app__cuerpo {
     flex: 1;
     display: flex;
@@ -224,7 +222,6 @@
     font-size: 14px;
 }
 
-/* ---------- Contenido y pie ---------- */
 .app__columna {
     flex: 1;
     min-width: 0;
@@ -238,7 +235,6 @@
     padding: 31px 24px 24px 18px;
 }
 
-/* La cola y la bandeja usan todo el ancho disponible. */
 .app__contenido:has(> .pagina-ancha) {
     max-width: none;
     padding-top: 23px;

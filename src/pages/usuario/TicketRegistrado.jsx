@@ -1,37 +1,36 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import Etiqueta from '../../components/ui/Etiqueta'
-import { PRIORIDADES } from '../../data/contenidoPublico'
 import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
-import { buscarTicket } from '../../services/ticketsService'
+import { buscarTicket } from '../../utils/tickets'
 import { formatearFecha, formatearHora } from '../../utils/formato'
 import { calcularLimite } from '../../utils/plazos'
 import { horasEsperadas } from '../../utils/tiempos'
 import './tickets.css'
 
-// Pantalla que se ve justo después de registrar un ticket: muestra su código y el plazo de atención.
 function TicketRegistrado() {
     const { codigo } = useParams()
     const { usuario } = useAuth()
-    const { categorias } = useCatalogo()
-    const tickets = useTickets()
+    const catalogo = useCatalogo()
+    const { categorias } = catalogo
+    const { tickets } = useTickets()
     const [copiado, setCopiado] = useState(false)
 
     const ticket = buscarTicket(tickets, codigo)
     if (!ticket || ticket.usuarioId !== usuario.id) return <Navigate to="/usuario/tickets" replace />
 
     const categoria = categorias.find((c) => c.id === ticket.categoriaId)
-    const horas = horasEsperadas(ticket, categorias, PRIORIDADES)
-    const limite = calcularLimite(ticket.registradoEn, horas)
+    const horas = horasEsperadas(ticket, catalogo)
+    const limite = calcularLimite(ticket.createdAt, horas)
 
     async function copiar() {
         try {
             await navigator.clipboard.writeText(ticket.codigo)
             setCopiado(true)
         } catch {
-            // sin permiso para el portapapeles: el código sigue visible para copiarlo a mano
+            setCopiado(false)
         }
     }
 

@@ -1,4 +1,3 @@
-/* Disposición de las pantallas de acceso: login, registro, invitación y recuperación. */
 .auth {
     display: grid;
     align-items: center;

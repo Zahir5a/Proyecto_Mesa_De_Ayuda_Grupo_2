@@ -1,4 +1,3 @@
-/* Matriz de técnicos por categoría */
 .tabla-desplazable {
   overflow-x: auto;
 }
@@ -13,7 +12,10 @@
 }
 
 .tabla-matriz th.matriz__categoria {
+  min-width: 112px;
   text-align: center;
+  vertical-align: bottom;
+  white-space: normal;
 }
 
 .matriz__inactiva {
@@ -87,7 +89,6 @@
   font-weight: 600;
 }
 
-/* Modal de invitación */
 .modal__ancho {
   grid-column: 1 / -1;
 }

@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { ETIQUETA_ROL, MENU_POR_ROL, rutaInicio } from '../../data/navegacion'
 
-// Pantalla de bienvenida del usuario: atajos a cada sección de su menú.
 function InicioRol() {
     const { usuario } = useAuth()
     const accesos = MENU_POR_ROL[usuario.rol].items.filter(

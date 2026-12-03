@@ -1,18 +1,9 @@
-// Contenido estático de las páginas públicas (landing y "Cómo reportar") y datos de contacto.
-
 export const CONTACTO = {
     correo: 'soporte.campus@ulima.edu.pe',
     anexo: '30500',
     anexoEmergencias: '30111',
     horario: 'Atención de lunes a sábado, 07:00 a 21:00',
 }
-
-export const PRIORIDADES = [
-    { id: 'critica', nombre: 'Crítica', horas: 2 },
-    { id: 'alta', nombre: 'Alta', horas: 8 },
-    { id: 'media', nombre: 'Media', horas: 24 },
-    { id: 'baja', nombre: 'Baja', horas: 72 },
-]
 
 export const PASOS_REPORTE = [
     { titulo: 'Crea tu cuenta o inicia sesión', texto: 'Usa tu correo institucional. Es gratis y queda activa al instante.' },

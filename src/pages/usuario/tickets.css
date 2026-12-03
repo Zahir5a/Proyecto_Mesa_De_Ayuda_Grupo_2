@@ -1,4 +1,3 @@
-/* ---- Código de ticket y ambiente (letra de código) ---- */
 .codigo {
   font-family: var(--font-mono);
   font-weight: 600;
@@ -36,7 +35,6 @@
   background: var(--danger-soft);
 }
 
-/* ---- Nuevo ticket ---- */
 .tickets__subtitulo {
   margin-bottom: 20px;
 }
@@ -190,7 +188,6 @@
   font-size: 15px;
 }
 
-/* ---- Confirmación ---- */
 .registrado {
   display: grid;
   place-items: center;
@@ -265,7 +262,6 @@
   font-size: 15px;
 }
 
-/* ---- Mis tickets ---- */
 .tickets__encabezado {
   display: flex;
   align-items: flex-start;
@@ -314,7 +310,6 @@
   overflow-x: auto;
 }
 
-/* ---- Detalle ---- */
 .detalle__cabecera {
   display: flex;
   align-items: flex-start;
@@ -494,7 +489,6 @@
   }
 }
 
-/* Filtros de Mis tickets */
 .tickets__control {
   height: 38px;
   padding: 0 12px;
@@ -521,7 +515,6 @@
   cursor: pointer;
 }
 
-/* Tarjetas laterales y del detalle */
 .tickets__lateral .tarjeta,
 .detalle__rejilla .tarjeta {
   padding: 20px 24px;

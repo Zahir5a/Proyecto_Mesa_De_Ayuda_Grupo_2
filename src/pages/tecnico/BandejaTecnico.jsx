@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Etiqueta from '../../components/ui/Etiqueta'
-import { PRIORIDADES } from '../../data/contenidoPublico'
 import { useAhora } from '../../hooks/useAhora'
 import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { autoasignarTicket, estaEnBandeja, estaEnCurso, tecnicoDeUsuario } from '../../services/ticketsService'
+import { buscarTecnico, nombreDeCategoria } from '../../utils/catalogo'
+import { estaEnBandeja, estaEnCurso } from '../../utils/tickets'
 import { formatearFecha } from '../../utils/formato'
 import { fueraDePlazo, formatearDuracion, limiteDe, minutosRestantes, textoPlazo } from '../../utils/tiempos'
 import '../../components/categorias/TablaCategoria.css'
@@ -38,22 +38,22 @@ const TITULOS = {
 
 const esDeHoy = (fecha, ahora) => new Date(fecha).toDateString() === new Date(ahora).toDateString()
 
-const porPrioridadYPlazo = (categorias) => (a, b) =>
-    PRIORIDADES.findIndex((p) => p.id === a.prioridad) - PRIORIDADES.findIndex((p) => p.id === b.prioridad) ||
-    limiteDe(a, categorias) - limiteDe(b, categorias)
+const porPrioridadYPlazo = (catalogo) => (a, b) =>
+    catalogo.prioridades.findIndex((p) => p.id === a.prioridad) - catalogo.prioridades.findIndex((p) => p.id === b.prioridad) ||
+    limiteDe(a, catalogo) - limiteDe(b, catalogo)
 
-// Bandeja del técnico (HU-4): sus tickets con contadores, pestañas, alerta de plazo y autoasignación.
-// `estadoInicial` abre la bandeja ya filtrada (las opciones "En atención", "En espera" y "Resueltos hoy" del menú).
 function BandejaTecnico({ estadoInicial = null }) {
     const { usuario } = useAuth()
-    const { categorias } = useCatalogo()
-    const tickets = useTickets()
+    const catalogo = useCatalogo()
+    const { categorias } = catalogo
+    const { tickets, autoasignar } = useTickets()
     const { exito, error } = useToast()
     const ahora = useAhora()
     const [pestana, setPestana] = useState('todos')
     const [estado, setEstado] = useState(estadoInicial)
+    const [tomando, setTomando] = useState(null)
 
-    const tecnico = tecnicoDeUsuario(usuario)
+    const tecnico = buscarTecnico(catalogo.tecnicos, usuario.id)
 
     if (!tecnico) {
         return (
@@ -65,18 +65,18 @@ function BandejaTecnico({ estadoInicial = null }) {
         )
     }
 
-    const nombreCategoria = (id) => (categorias.find((c) => c.id === id) ?? { nombre: id }).nombre
+    const nombreCategoria = (id) => nombreDeCategoria(categorias, id)
     const propios = tickets.filter((t) => t.tecnicoId === tecnico.id && estaEnBandeja(t))
     const disponibles = tickets
         .filter((t) => estaEnCurso(t) && !t.tecnicoId && tecnico.categorias.includes(t.categoriaId))
-        .sort(porPrioridadYPlazo(categorias))
-    const vencidos = propios.filter((t) => fueraDePlazo(t, categorias, ahora))
+        .sort(porPrioridadYPlazo(catalogo))
+    const vencidos = propios.filter((t) => fueraDePlazo(t, catalogo, ahora))
 
     const conteo = {
         todos: propios.length,
         criticos: propios.filter((t) => t.prioridad === 'critica').length,
         plazo: vencidos.length,
-        hoy: propios.filter((t) => esDeHoy(t.registradoEn, ahora)).length,
+        hoy: propios.filter((t) => esDeHoy(t.createdAt, ahora)).length,
     }
 
     const visibles = propios
@@ -84,14 +84,16 @@ function BandejaTecnico({ estadoInicial = null }) {
             if (estado === 'resuelto' && !(t.estado === 'resuelto' && t.resueltoEn && esDeHoy(t.resueltoEn, ahora))) return false
             if (estado && estado !== 'resuelto' && t.estado !== estado) return false
             if (pestana === 'criticos') return t.prioridad === 'critica'
-            if (pestana === 'plazo') return fueraDePlazo(t, categorias, ahora)
-            if (pestana === 'hoy') return esDeHoy(t.registradoEn, ahora)
+            if (pestana === 'plazo') return fueraDePlazo(t, catalogo, ahora)
+            if (pestana === 'hoy') return esDeHoy(t.createdAt, ahora)
             return true
         })
-        .sort(porPrioridadYPlazo(categorias))
+        .sort(porPrioridadYPlazo(catalogo))
 
-    function tomar(codigo) {
-        const resultado = autoasignarTicket(codigo, usuario)
+    async function tomar(codigo) {
+        setTomando(codigo)
+        const resultado = await autoasignar(codigo)
+        setTomando(null)
         if (resultado.ok) exito(`Te asignaste el ticket ${codigo}.`)
         else error(resultado.mensaje)
     }
@@ -99,7 +101,7 @@ function BandejaTecnico({ estadoInicial = null }) {
     function mensajeVencidos() {
         if (vencidos.length === 1) {
             const t = vencidos[0]
-            return `1 ticket fuera del tiempo esperado: ${t.codigo} lleva ${formatearDuracion(-minutosRestantes(t, categorias, ahora))} de retraso. Atiéndelo o cámbialo a En espera con motivo.`
+            return `1 ticket fuera del tiempo esperado: ${t.codigo} lleva ${formatearDuracion(-minutosRestantes(t, catalogo, ahora))} de retraso. Atiéndelo o cámbialo a En espera con motivo.`
         }
         return `${vencidos.length} tickets fuera del tiempo esperado: ${vencidos.map((t) => t.codigo).join(', ')}. Atiéndelos o cámbialos a En espera con motivo.`
     }
@@ -163,7 +165,7 @@ function BandejaTecnico({ estadoInicial = null }) {
                             </thead>
                             <tbody>
                                 {visibles.map((t) => {
-                                    const plazo = textoPlazo(t, categorias, ahora, formatearFecha)
+                                    const plazo = textoPlazo(t, catalogo, ahora, formatearFecha)
                                     return (
                                         <tr key={t.codigo} className={`fila--${t.prioridad}`}>
                                             <td />
@@ -199,7 +201,7 @@ function BandejaTecnico({ estadoInicial = null }) {
                                 </thead>
                                 <tbody>
                                     {disponibles.map((t) => {
-                                        const plazo = textoPlazo(t, categorias, ahora, formatearFecha)
+                                        const plazo = textoPlazo(t, catalogo, ahora, formatearFecha)
                                         return (
                                             <tr key={t.codigo} className={`fila--${t.prioridad}`}>
                                                 <td />
@@ -209,8 +211,8 @@ function BandejaTecnico({ estadoInicial = null }) {
                                                 <td><Etiqueta tipo="prioridad" valor={t.prioridad} /></td>
                                                 <td className={plazo.vencido ? 'bandeja__vencido' : 'celda-suave'}>{plazo.texto}</td>
                                                 <td>
-                                                    <button type="button" className="boton boton--primario boton--chico" onClick={() => tomar(t.codigo)}>
-                                                        Tomar ticket
+                                                    <button type="button" className="boton boton--primario boton--chico" disabled={tomando !== null} onClick={() => tomar(t.codigo)}>
+                                                        {tomando === t.codigo ? 'Tomando…' : 'Tomar ticket'}
                                                     </button>
                                                 </td>
                                             </tr>

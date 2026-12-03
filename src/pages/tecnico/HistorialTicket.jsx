@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router-dom'
 import { useAhora } from '../../hooks/useAhora'
 import { useAuth } from '../../hooks/useAuth'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
-import { buscarTecnico } from '../../services/catalogoService'
-import { buscarTicket, puedeVerAtencion } from '../../services/ticketsService'
+import { buscarTecnico } from '../../utils/catalogo'
+import { buscarTicket, puedeVerAtencion } from '../../utils/tickets'
 import { formatearFecha, formatearFechaHora } from '../../utils/formato'
 import { formatearTiempo, lineaDeTiempo, minutosPorEtapa, porcentajeEnEspera } from '../../utils/etapas'
 import '../../components/ui/estadoVacio.css'
@@ -31,11 +32,11 @@ const BARRAS = [
     { clave: 'resuelto', nombre: 'Resuelto → cerrado' },
 ]
 
-// Historial de cambios de un ticket (HU-5): cada evento con su autor y momento, y el tiempo por etapa.
 function HistorialTicket() {
     const { codigo } = useParams()
     const { usuario } = useAuth()
-    const tickets = useTickets()
+    const { tickets } = useTickets()
+    const { tecnicos } = useCatalogo()
     const ahora = useAhora()
 
     const esSupervisor = usuario.rol === 'supervisor'
@@ -59,11 +60,11 @@ function HistorialTicket() {
     const minutos = minutosPorEtapa(ticket, ahora)
     const mayor = Math.max(1, ...BARRAS.map((b) => minutos[b.clave]))
     const espera = porcentajeEnEspera(ticket, ahora)
-    const totalMin = (new Date(ticket.cerradoEn ?? ahora) - new Date(ticket.registradoEn)) / 60000
+    const totalMin = (new Date(ticket.cerradoEn ?? ahora) - new Date(ticket.createdAt)) / 60000
 
     function descripcion(e) {
         if (e.tipo === 'asignado' || e.tipo === 'reasignado') {
-            const tecnico = ticket.tecnicoId ? buscarTecnico(ticket.tecnicoId) : null
+            const tecnico = ticket.tecnicoId ? buscarTecnico(tecnicos, ticket.tecnicoId) : null
             const nombre = e.detalle ?? (tecnico ? `${tecnico.nombres} ${tecnico.apellidos}` : '')
             return nombre ? `${ETIQUETA_EVENTO[e.tipo]} a ${nombre}` : ETIQUETA_EVENTO[e.tipo]
         }
@@ -93,7 +94,7 @@ function HistorialTicket() {
                             <li key={i} className={`historial__evento historial__evento--${e.tipo}`}>
                                 <strong>{descripcion(e)}</strong>
                                 <span className="texto-aux">
-                                    {formatearFechaHora(e.fecha)} · {e.autor}
+                                    {formatearFechaHora(e.createdAt)} · {e.autor}
                                     {e.retornoEstimado && <> · retorno estimado {formatearFecha(e.retornoEstimado)}</>}
                                     {e.motivo && e.tipo === 'asignado' && <> · {e.motivo}</>}
                                 </span>

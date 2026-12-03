@@ -1,7 +1,4 @@
-import { estaEnCurso } from '../services/ticketsService'
-
-// El catálogo (HU-2) muestra cuántos tickets en curso tiene cada categoría, subcategoría y ambiente.
-// Esos números salen de los tickets reales (HU-3 y HU-4), no de los que trae el catálogo guardado.
+import { estaEnCurso } from './tickets'
 
 export function categoriasConAbiertos(categorias, tickets) {
     const enCurso = tickets.filter(estaEnCurso)

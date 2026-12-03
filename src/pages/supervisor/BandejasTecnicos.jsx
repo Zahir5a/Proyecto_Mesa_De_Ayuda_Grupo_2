@@ -1,18 +1,16 @@
 import { Link } from 'react-router-dom'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
-import { listarTecnicos } from '../../services/catalogoService'
-import { cargaDe, estaEnCurso } from '../../services/ticketsService'
+import { nombreDeCategoria } from '../../utils/catalogo'
+import { cargaDe, estaEnCurso } from '../../utils/tickets'
 import '../../components/categorias/TablaCategoria.css'
 import '../usuario/tickets.css'
 import './cola.css'
 
-// Carga de cada técnico: cuántos tickets lleva y cuántos son críticos. Enlaza con la cola ya filtrada.
 function BandejasTecnicos() {
-    const { categorias } = useCatalogo()
-    const tickets = useTickets()
-    const tecnicos = listarTecnicos()
-    const nombreCategoria = (id) => (categorias.find((c) => c.id === id) ?? { nombre: id }).nombre
+    const { categorias, tecnicos } = useCatalogo()
+    const { tickets } = useTickets()
+    const nombreCategoria = (id) => nombreDeCategoria(categorias, id)
 
     return (
         <div>

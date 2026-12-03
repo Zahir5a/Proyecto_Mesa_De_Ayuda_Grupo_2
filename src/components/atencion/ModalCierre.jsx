@@ -2,27 +2,33 @@ import { useState } from 'react'
 import Modal from '../ui/Modal'
 import Etiqueta from '../ui/Etiqueta'
 import { MAX_TEXTO, PLAZO_REAPERTURA_DIAS } from '../../data/tickets'
-import { useAuth } from '../../hooks/useAuth'
+import { useCatalogo } from '../../hooks/useCatalogo'
+import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { cerrarTicket } from '../../services/ticketsService'
 import { formatearTiempo, horasDeAtencion } from '../../utils/etapas'
 import { horasEsperadas } from '../../utils/tiempos'
 
-// Cerrar un ticket: pide la solución aplicada y muestra el tiempo total de atención (mockup 5.4).
-function ModalCierre({ ticket, categorias, onCerrar, onListo }) {
-    const { usuario } = useAuth()
+function ModalCierre({ ticket, onCerrar, onListo }) {
+    const catalogo = useCatalogo()
+    const { cerrar } = useTickets()
     const { exito } = useToast()
     const [solucion, setSolucion] = useState('')
     const [error, setError] = useState('')
+    const [enviando, setEnviando] = useState(false)
 
-    // El tiempo se calcula una vez al abrir la ventana; el valor definitivo se guarda al cerrar
     const [horas] = useState(() => horasDeAtencion(ticket, Date.now()))
-    const esperadas = horasEsperadas(ticket, categorias)
+    const esperadas = horasEsperadas(ticket, catalogo)
     const dentro = horas <= esperadas
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
-        const resultado = cerrarTicket(ticket.codigo, solucion, usuario)
+        if (!solucion.trim()) {
+            setError('La solución aplicada es obligatoria.')
+            return
+        }
+        setEnviando(true)
+        const resultado = await cerrar(ticket.codigo, solucion)
+        setEnviando(false)
         if (!resultado.ok) {
             setError(resultado.mensaje)
             return
@@ -38,7 +44,7 @@ function ModalCierre({ ticket, categorias, onCerrar, onListo }) {
             acciones={(
                 <>
                     <button type="button" className="boton" onClick={onCerrar}>Cancelar</button>
-                    <button type="submit" form="form-cierre" className="boton boton--primario">Cerrar ticket</button>
+                    <button type="submit" form="form-cierre" className="boton boton--primario" disabled={enviando}>Cerrar ticket</button>
                 </>
             )}
         >

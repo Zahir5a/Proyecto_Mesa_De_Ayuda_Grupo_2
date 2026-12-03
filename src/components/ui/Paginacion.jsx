@@ -1,6 +1,5 @@
 import './paginacion.css'
 
-// Botones Anterior / 1 2 3 / Siguiente. Quien la usa decide qué filas mostrar según la página.
 function Paginacion({ pagina, totalPaginas, onCambiar }) {
     const numeros = Array.from({ length: totalPaginas }, (_, i) => i + 1)
 

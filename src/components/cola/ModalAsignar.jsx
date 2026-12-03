@@ -1,47 +1,47 @@
 import { useState } from 'react'
 import Modal from '../ui/Modal'
-import { PRIORIDADES } from '../../data/contenidoPublico'
-import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
+import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { listarTecnicos } from '../../services/catalogoService'
-import { asignarTickets, cargaDe, estaEnCurso } from '../../services/ticketsService'
+import { nombreDeCategoria, nombrePrioridad } from '../../utils/catalogo'
+import { cargaDe, estaEnCurso } from '../../utils/tickets'
 
-// Asignar o reasignar uno o varios tickets (mockup 4.2). Solo se ofrecen los técnicos
-// habilitados para todas las categorías elegidas, según la matriz de HU-2.
 function ModalAsignar({ seleccionados, todos, onCerrar, onListo }) {
-    const { usuario } = useAuth()
-    const { categorias } = useCatalogo()
+    const { categorias, prioridades, tecnicos } = useCatalogo()
+    const { asignar } = useTickets()
     const { exito, error } = useToast()
     const [tecnicoId, setTecnicoId] = useState(null)
     const [motivo, setMotivo] = useState('')
     const [nota, setNota] = useState('')
     const [intentado, setIntentado] = useState(false)
+    const [enviando, setEnviando] = useState(false)
 
     const unico = seleccionados.length === 1 ? seleccionados[0] : null
     const reasigna = seleccionados.some((t) => t.tecnicoId)
     const bloqueados = seleccionados.filter((t) => !estaEnCurso(t))
 
-    const habilitados = listarTecnicos()
+    const habilitados = tecnicos
         .filter((tec) => seleccionados.every((t) => tec.categorias.includes(t.categoriaId)))
         .sort((a, b) => cargaDe(todos, a.id).total - cargaDe(todos, b.id).total)
 
-    const nombreCategoria = (id) => (categorias.find((c) => c.id === id) ?? { nombre: id }).nombre
+    const nombreCategoria = (id) => nombreDeCategoria(categorias, id)
     const verbo = reasigna ? 'Reasignar' : 'Asignar'
     const titulo = unico ? `${verbo} ${unico.codigo}` : `${verbo} ${seleccionados.length} tickets`
     const subtitulo = unico
-        ? `${nombreCategoria(unico.categoriaId)} · ${unico.ambiente} · prioridad ${PRIORIDADES.find((p) => p.id === unico.prioridad).nombre.toLowerCase()}`
+        ? `${nombreCategoria(unico.categoriaId)} · ${unico.ambiente} · prioridad ${nombrePrioridad(prioridades, unico.prioridad).toLowerCase()}`
         : [...new Set(seleccionados.map((t) => nombreCategoria(t.categoriaId)))].join(', ')
 
     const errorTecnico = intentado && !tecnicoId ? 'Selecciona un técnico.' : ''
     const errorMotivo = intentado && reasigna && !motivo.trim() ? 'El motivo es obligatorio para reasignar.' : ''
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setIntentado(true)
         if (!tecnicoId || (reasigna && !motivo.trim()) || bloqueados.length > 0) return
 
-        const resultado = asignarTickets(seleccionados.map((t) => t.codigo), tecnicoId, { motivo, nota }, usuario)
+        setEnviando(true)
+        const resultado = await asignar(seleccionados.map((t) => t.codigo), tecnicoId, { motivo, nota })
+        setEnviando(false)
         if (!resultado.ok) {
             error(resultado.mensaje)
             return
@@ -63,7 +63,7 @@ function ModalAsignar({ seleccionados, todos, onCerrar, onListo }) {
                 <>
                     <button type="button" className="boton" onClick={onCerrar}>Cancelar</button>
                     <button type="submit" form="form-asignar" className="boton boton--primario"
-                        disabled={bloqueados.length > 0 || habilitados.length === 0}>
+                        disabled={enviando || bloqueados.length > 0 || habilitados.length === 0}>
                         {verbo}
                     </button>
                 </>

@@ -6,9 +6,8 @@ import { useEncuestas } from '../../hooks/useEncuestas'
 import { useTickets } from '../../hooks/useTickets'
 import { CONTACTO } from '../../data/contenidoPublico'
 import { ETIQUETA_ROL, MENU_POR_ROL, rutaInicio } from '../../data/navegacion'
-import { listarTecnicos } from '../../services/catalogoService'
-import { encuestasDeUsuario } from '../../services/encuestasService'
-import { resumenDeCola, resumenDeTecnico, resumenDeTickets, tecnicoDeUsuario } from '../../services/ticketsService'
+import { encuestasDeUsuario } from '../../utils/encuestas'
+import { resumenDeCola, resumenDeTecnico, resumenDeTickets } from '../../utils/tickets'
 import Avatar from '../ui/Avatar'
 import BuscadorTicket from './BuscadorTicket'
 import './app.css'
@@ -19,20 +18,28 @@ function LayoutApp() {
     const menu = MENU_POR_ROL[usuario.rol]
     const inicio = rutaInicio(usuario.rol)
     const catalogo = useCatalogo()
-    const tickets = useTickets()
-    const encuestas = useEncuestas()
-    // Los contadores del catálogo salen de los datos reales, para que cambien al crear o borrar.
-    // Los contadores de tickets del usuario también salen de sus tickets reales (HU-3).
+    const { tickets, estado: estadoTickets, recargar } = useTickets()
+    const { encuestas, estado: estadoEncuestas, recargar: recargarEncuestas } = useEncuestas()
+    const estados = [catalogo.estado, estadoTickets, estadoEncuestas]
+    const fallido = estados.includes('error')
+    const listo = estados.every((e) => e === 'listo')
     const resumen = {
-        ...usuario.resumen,
         ...(usuario.rol === 'usuario'
             ? { ...resumenDeTickets(tickets, usuario.id), encuestasRespondidas: encuestasDeUsuario(encuestas, usuario.id).length }
             : {}),
-        ...(usuario.rol === 'tecnico' ? resumenDeTecnico(tickets, (tecnicoDeUsuario(usuario) ?? { id: usuario.id }).id) : {}),
-        ...(usuario.rol === 'supervisor' ? { ...resumenDeCola(tickets), bandejas: listarTecnicos().length } : {}),
+        ...(usuario.rol === 'tecnico' ? resumenDeTecnico(tickets, usuario.id) : {}),
+        ...(usuario.rol === 'supervisor' ? { ...resumenDeCola(tickets), bandejas: catalogo.tecnicos.length } : {}),
         categorias: catalogo.categorias.length,
         ambientes: catalogo.ambientes.length,
     }
+    async function reintentar() {
+        try {
+            await Promise.all([catalogo.recargar(), recargar(), recargarEncuestas()])
+        } catch {
+            info('Seguimos sin conexión con el servidor.')
+        }
+    }
+
     function salir() {
         cerrarSesion()
         info('Cerraste sesión.')
@@ -78,7 +85,14 @@ function LayoutApp() {
 
                 <div className="app__columna">
                     <main className="app__contenido">
-                        <Outlet />
+                        {listo && <Outlet />}
+                        {!listo && !fallido && <p className="texto-aux">Cargando información…</p>}
+                        {fallido && (
+                            <div className="alerta-error" role="alert">
+                                <p>No pudimos conectar con el servidor de la mesa de ayuda.</p>
+                                <button type="button" className="boton boton--terciario" onClick={reintentar}>Reintentar</button>
+                            </div>
+                        )}
                     </main>
                     <footer className="app__pie">
                         <span>Mesa de Ayuda de Servicios del Campus · Universidad de Lima</span>

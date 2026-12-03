@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 
-// Campo de formulario con etiqueta y un solo mensaje (error, éxito o ayuda) junto al control.
 function Campo({ etiqueta, error, exito, ayuda, tipo = 'text', opciones = [], placeholder, ...resto }) {
     const id = useId()
     const [visible, setVisible] = useState(false)

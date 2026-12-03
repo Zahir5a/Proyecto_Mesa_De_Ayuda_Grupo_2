@@ -43,7 +43,6 @@ export function useFormulario(inicial, validar) {
         return Object.keys(errores).length
     }
 
-    // Cambia un valor desde el código (por ejemplo, los botones de especialidad).
     function establecer(nombre, valor) {
         setValores({ ...valores, [nombre]: valor })
     }

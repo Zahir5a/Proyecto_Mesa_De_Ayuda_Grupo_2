@@ -1,13 +1,13 @@
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useTickets } from '../../hooks/useTickets'
-import { esperaEncuesta, ticketsDeUsuario } from '../../services/ticketsService'
+import { esperaEncuesta, ticketsDeUsuario } from '../../utils/tickets'
 import '../../components/ui/estadoVacio.css'
 
-// "Encuesta pendiente" del menú: lleva a la encuesta del ticket cerrado más antiguo que sigue en plazo.
 function EncuestaPendiente() {
     const { usuario } = useAuth()
-    const pendientes = ticketsDeUsuario(useTickets(), usuario.id)
+    const { tickets } = useTickets()
+    const pendientes = ticketsDeUsuario(tickets, usuario.id)
         .filter(esperaEncuesta)
         .sort((a, b) => new Date(a.cerradoEn) - new Date(b.cerradoEn))
 

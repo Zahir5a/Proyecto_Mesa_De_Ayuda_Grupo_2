@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useFormulario } from '../../hooks/useFormulario'
+import { useInvitaciones } from '../../hooks/useInvitaciones'
 import { useToast } from '../../hooks/useToast'
-import { crearInvitacion } from '../../services/invitacionesService'
 import { validarCorreoInstitucional } from '../../utils/validaciones'
 import { formatearFecha } from '../../utils/formato'
 import Campo from '../ui/Campo'
@@ -16,35 +16,28 @@ function validar(v) {
     return errores
 }
 
-const MOTIVOS = {
-    correo_en_uso: 'Ese correo ya tiene una cuenta.',
-    ya_invitado: 'Ese correo ya tiene una invitación pendiente.',
-}
-
-// Formulario y, una vez creada la invitación, el enlace que el supervisor debe compartir.
 function ContenidoInvitar({ onCerrar }) {
     const { usuario } = useAuth()
-    const { exito } = useToast()
+    const { create } = useInvitaciones()
+    const { exito, error } = useToast()
     const form = useFormulario({ nombres: '', apellidos: '', correo: '' }, validar)
     const [errorCorreo, setErrorCorreo] = useState('')
     const [invitacion, setInvitacion] = useState(null)
     const [copiado, setCopiado] = useState(false)
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         setErrorCorreo('')
         if (form.validarTodo() > 0) return
 
-        const resultado = crearInvitacion({
-            ...form.valores,
-            invitadoPor: usuario.nombres + ' ' + usuario.apellidos,
-        })
-        if (!resultado.ok) {
-            setErrorCorreo(MOTIVOS[resultado.motivo])
-            return
+        try {
+            const creada = await create({ ...form.valores, invitadoPorId: usuario.id })
+            setInvitacion(creada)
+            exito(`Invitación creada para ${creada.nombres} ${creada.apellidos}.`)
+        } catch (err) {
+            if (err.status === 409) setErrorCorreo(err.message)
+            else error(err.data ? err.message : 'No pudimos conectar con el servidor. Inténtalo otra vez.')
         }
-        setInvitacion(resultado.invitacion)
-        exito(`Invitación creada para ${resultado.invitacion.nombres} ${resultado.invitacion.apellidos}.`)
     }
 
     async function copiar(enlace) {
@@ -52,7 +45,7 @@ function ContenidoInvitar({ onCerrar }) {
             await navigator.clipboard.writeText(enlace)
             setCopiado(true)
         } catch {
-            // sin permiso para el portapapeles: el enlace sigue visible para copiarlo a mano
+            setCopiado(false)
         }
     }
 
@@ -96,7 +89,6 @@ function ContenidoInvitar({ onCerrar }) {
     )
 }
 
-// Ventana para invitar a un técnico: al aceptar, elige su especialidad (HU-1).
 function ModalInvitarTecnico({ abierto, onCerrar }) {
     const ref = useRef(null)
 

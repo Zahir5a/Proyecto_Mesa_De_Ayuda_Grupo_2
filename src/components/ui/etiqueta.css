@@ -9,13 +9,11 @@
   white-space: nowrap;
 }
 
-/* Prioridad: crítica, alta, media, baja */
 .etiqueta--prioridad-critica { color: var(--danger); border-color: var(--danger); background: #fbecea; }
 .etiqueta--prioridad-alta { color: var(--accent); border-color: var(--accent); background: #fbefe6; }
 .etiqueta--prioridad-media { color: var(--warning); border-color: var(--warning); background: #fbf3e2; }
 .etiqueta--prioridad-baja { color: var(--info); border-color: var(--info); background: var(--primary-soft); }
 
-/* Estado del ticket */
 .etiqueta--estado-abierto { color: var(--info); border-color: var(--info); background: var(--primary-soft); }
 .etiqueta--estado-en_atencion { color: var(--warning); border-color: var(--warning); background: #fbf3e2; }
 .etiqueta--estado-en_espera { color: var(--text-muted); border-color: var(--text-muted); background: var(--bg); }

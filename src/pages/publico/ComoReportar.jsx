@@ -1,15 +1,14 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCatalogo } from '../../hooks/useCatalogo'
-import { CONTACTO, PASOS_REPORTE, PREGUNTAS_FRECUENTES, PRIORIDADES } from '../../data/contenidoPublico'
+import { CONTACTO, PASOS_REPORTE, PREGUNTAS_FRECUENTES } from '../../data/contenidoPublico'
 import './publico.css'
 
 function ComoReportar() {
     const { hash } = useLocation()
-    // Solo las categorías activas admiten tickets nuevos (HU-2)
-    const categorias = useCatalogo().categorias.filter((c) => c.estado === 'activa')
+    const catalogo = useCatalogo()
+    const categorias = catalogo.categorias.filter((c) => c.estado === 'activa')
 
-    // Los enlaces de la cabecera y del pie apuntan a secciones (#categorias, #tiempos, #preguntas).
     useEffect(() => {
         if (hash) {
             const seccion = document.getElementById(hash.slice(1))
@@ -57,7 +56,7 @@ function ComoReportar() {
                             </tr>
                         </thead>
                         <tbody>
-                            {PRIORIDADES.map((p) => (
+                            {catalogo.prioridades.map((p) => (
                                 <tr key={p.id}>
                                     <td>{p.nombre}</td>
                                     <td>{p.horas} horas hábiles</td>

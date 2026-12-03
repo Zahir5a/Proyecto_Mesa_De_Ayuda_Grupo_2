@@ -1,8 +1,10 @@
-import { PRIORIDADES } from '../../data/contenidoPublico'
 import { ESTADOS } from '../../data/tickets'
+import { useCatalogo } from '../../hooks/useCatalogo'
 
-// Barra de búsqueda y filtros de la cola. Todo se decide en useCola; aquí solo se dibuja.
+const comoId = (v) => (['todas', 'todos', 'sin_asignar'].includes(v) ? v : Number(v))
+
 function FiltrosCola({ filtros, cambiarFiltro, categorias, ambientes, tecnicos, chips, limpiar, orden, setOrden }) {
+    const { prioridades } = useCatalogo()
     return (
         <div className="cola__filtros">
             <div className="cola__fila">
@@ -12,7 +14,7 @@ function FiltrosCola({ filtros, cambiarFiltro, categorias, ambientes, tecnicos, 
                 <select className="cola__control" aria-label="Prioridad" value={filtros.prioridad}
                     onChange={(e) => cambiarFiltro('prioridad', e.target.value)}>
                     <option value="todas">Prioridad: todas</option>
-                    {PRIORIDADES.map((p) => <option key={p.id} value={p.id}>Prioridad: {p.nombre.toLowerCase()}</option>)}
+                    {prioridades.map((p) => <option key={p.id} value={p.id}>Prioridad: {p.nombre.toLowerCase()}</option>)}
                 </select>
                 <select className="cola__control" aria-label="Estado" value={filtros.estado}
                     onChange={(e) => cambiarFiltro('estado', e.target.value)}>
@@ -21,7 +23,7 @@ function FiltrosCola({ filtros, cambiarFiltro, categorias, ambientes, tecnicos, 
                     {ESTADOS.map((e) => <option key={e.id} value={e.id}>Estado: {e.nombre.toLowerCase()}</option>)}
                 </select>
                 <select className="cola__control" aria-label="Categoría" value={filtros.categoriaId}
-                    onChange={(e) => cambiarFiltro('categoriaId', e.target.value)}>
+                    onChange={(e) => cambiarFiltro('categoriaId', comoId(e.target.value))}>
                     <option value="todas">Categoría: todas</option>
                     {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 </select>
@@ -31,7 +33,7 @@ function FiltrosCola({ filtros, cambiarFiltro, categorias, ambientes, tecnicos, 
                     {ambientes.map((a) => <option key={a.codigo} value={a.codigo}>{a.codigo}</option>)}
                 </select>
                 <select className="cola__control" aria-label="Técnico" value={filtros.tecnicoId}
-                    onChange={(e) => cambiarFiltro('tecnicoId', e.target.value)}>
+                    onChange={(e) => cambiarFiltro('tecnicoId', comoId(e.target.value))}>
                     <option value="todos">Técnico: todos</option>
                     <option value="sin_asignar">Sin asignar</option>
                     {tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nombres} {t.apellidos}</option>)}

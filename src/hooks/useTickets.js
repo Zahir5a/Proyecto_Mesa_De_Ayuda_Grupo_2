@@ -1,7 +1,10 @@
-import { useSyncExternalStore } from 'react'
-import { obtenerTickets, suscribir } from '../services/ticketsService'
+import { useContext } from 'react'
+import { TicketContext } from '../context/ticket-context'
 
-// Devuelve todos los tickets y se vuelve a dibujar cuando alguien los cambia.
 export function useTickets() {
-    return useSyncExternalStore(suscribir, obtenerTickets)
+    const contexto = useContext(TicketContext)
+    if (!contexto) {
+        throw new Error('useTickets debe usarse dentro de <TicketProvider>')
+    }
+    return contexto
 }

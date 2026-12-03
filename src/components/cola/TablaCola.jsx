@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Etiqueta from '../ui/Etiqueta'
-import { buscarTecnico } from '../../services/catalogoService'
+import { useCatalogo } from '../../hooks/useCatalogo'
+import { buscarTecnico } from '../../utils/catalogo'
 import { formatearDuracion } from '../../utils/tiempos'
 
 function nombreCategoria(categorias, ticket) {
@@ -11,8 +12,8 @@ function nombreCategoria(categorias, ticket) {
     return sub ? `${categoria.nombre} · ${sub.nombre}` : categoria.nombre
 }
 
-// Tabla de la cola con casillas para elegir varios tickets (acciones en lote).
 function TablaCola({ filas, categorias, seleccion, onAlternar, onAlternarPagina, paginaCompleta, ahora }) {
+    const { tecnicos } = useCatalogo()
     const casillaTodas = useRef(null)
     const algunaMarcada = filas.some((t) => seleccion.has(t.codigo))
 
@@ -43,7 +44,7 @@ function TablaCola({ filas, categorias, seleccion, onAlternar, onAlternarPagina,
                 <tbody>
                     {filas.map((t) => {
                         const marcado = seleccion.has(t.codigo)
-                        const tecnico = t.tecnicoId ? buscarTecnico(t.tecnicoId) : null
+                        const tecnico = t.tecnicoId ? buscarTecnico(tecnicos, t.tecnicoId) : null
                         return (
                             <tr key={t.codigo} className={`fila--${t.prioridad}${marcado ? ' fila--marcada' : ''}`}>
                                 <td>
@@ -55,7 +56,7 @@ function TablaCola({ filas, categorias, seleccion, onAlternar, onAlternarPagina,
                                 <td className="celda-suave">{nombreCategoria(categorias, t)}</td>
                                 <td className="codigo">{t.ambiente}</td>
                                 <td>{t.solicitante}</td>
-                                <td className="celda-suave">{formatearDuracion((ahora - new Date(t.registradoEn)) / 60000)}</td>
+                                <td className="celda-suave">{formatearDuracion((ahora - new Date(t.createdAt)) / 60000)}</td>
                                 <td><Etiqueta tipo="prioridad" valor={t.prioridad} /></td>
                                 <td><Etiqueta tipo="estado" valor={t.estado} /></td>
                                 <td className={tecnico ? '' : 'celda-suave'}>{tecnico ? `${tecnico.nombres} ${tecnico.apellidos}` : 'Sin asignar'}</td>

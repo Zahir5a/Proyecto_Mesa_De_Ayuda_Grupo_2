@@ -10,7 +10,6 @@ export function formatearFechaHora(valor) {
     return valor ? formatearFecha(valor) + ' ' + formatearHora(valor) : '—'
 }
 
-// Camila + Quispe → CQ
 export function iniciales(nombres, apellidos) {
     return (nombres.trim()[0] + apellidos.trim()[0]).toUpperCase()
 }

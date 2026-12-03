@@ -1,7 +1,3 @@
-// Mapa de navegación por rol (mockups: "Mapa de navegación").
-// `contador` es la clave del número que se muestra junto a la opción (sale de `usuario.resumen`);
-// `permiso` es cómo se nombra la sección en el aviso de acceso denegado.
-
 export const ETIQUETA_ROL = {
     usuario: 'Usuario',
     tecnico: 'Técnico',
@@ -47,14 +43,12 @@ export const MENU_POR_ROL = {
     },
 }
 
-// Qué recursos son exclusivos de cada rol (texto de la pantalla de acceso denegado).
 export const EXCLUSIVO_DE = {
     usuario: 'El registro y el seguimiento de tickets son exclusivos de los usuarios.',
     tecnico: 'La bandeja, la bitácora y el cierre de tickets son exclusivos del técnico.',
     supervisor: 'La cola, la asignación y el catálogo de servicios son exclusivos del supervisor.',
 }
 
-// Botón principal de la pantalla de acceso denegado: devuelve a cada rol a su zona.
 export const ACCESO_PRINCIPAL = {
     usuario: { etiqueta: 'Ir a mis tickets', ruta: '/usuario/tickets' },
     tecnico: { etiqueta: 'Ir a mi bandeja', ruta: '/tecnico' },
@@ -68,13 +62,11 @@ export function rutaInicio(rol) {
     return '/'
 }
 
-// Detalle de un ticket según el rol de quien lo busca.
 export function rutaTicket(rol, codigo) {
     if (rol === 'supervisor') return '/supervisor/cola/' + codigo
     return '/' + rol + '/tickets/' + codigo
 }
 
-// Busca la opción de menú de un rol cuya ruta coincide con la dirección.
 export function buscarItem(rol, ruta) {
     const menu = MENU_POR_ROL[rol]
     return menu ? menu.items.find((item) => item.ruta === ruta) : undefined

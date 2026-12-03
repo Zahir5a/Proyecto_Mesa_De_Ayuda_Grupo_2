@@ -3,23 +3,20 @@ import Etiqueta from '../../components/ui/Etiqueta'
 import { useAhora } from '../../hooks/useAhora'
 import { useAuth } from '../../hooks/useAuth'
 import { useTickets } from '../../hooks/useTickets'
-import { tecnicoDeUsuario } from '../../services/ticketsService'
 import { formatearFecha } from '../../utils/formato'
 import { formatearTiempo, horasDeAtencion } from '../../utils/etapas'
 import '../../components/categorias/TablaCategoria.css'
 import '../../components/ui/estadoVacio.css'
 import '../usuario/tickets.css'
 
-// Historial del técnico: los tickets que ya cerró, con su tiempo de atención y el enlace a su historial de cambios.
 function HistorialTecnico() {
     const { usuario } = useAuth()
-    const tickets = useTickets()
+    const { tickets } = useTickets()
     const ahora = useAhora()
-    const tecnico = tecnicoDeUsuario(usuario)
 
-    const cerrados = tecnico
-        ? tickets.filter((t) => t.tecnicoId === tecnico.id && t.estado === 'cerrado').sort((a, b) => new Date(b.cerradoEn) - new Date(a.cerradoEn))
-        : []
+    const cerrados = tickets
+        .filter((t) => t.tecnicoId === usuario.id && t.estado === 'cerrado')
+        .sort((a, b) => new Date(b.cerradoEn) - new Date(a.cerradoEn))
 
     return (
         <div>

@@ -3,7 +3,6 @@ import { useAhora } from '../../hooks/useAhora'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useEncuestas } from '../../hooks/useEncuestas'
 import { useToast } from '../../hooks/useToast'
-import { listarTecnicos } from '../../services/catalogoService'
 import {
     ASPECTOS,
     encuestasDelPeriodo,
@@ -11,7 +10,8 @@ import {
     promedio,
     respondida,
     tasaDeRespuesta,
-} from '../../services/encuestasService'
+} from '../../utils/encuestas'
+import { nombreDeCategoria } from '../../utils/catalogo'
 import { formatearFecha } from '../../utils/formato'
 import '../../components/categorias/TablaCategoria.css'
 import '../../components/ui/estadoVacio.css'
@@ -50,10 +50,9 @@ function csv(filas) {
     return filas.map((f) => f.map((c) => '"' + String(c).replaceAll('"', '""') + '"').join(',')).join('\r\n')
 }
 
-// Satisfacción por técnico y por categoría, con filtro de periodo y comentarios recibidos (HU-6).
 function Satisfaccion() {
-    const { categorias } = useCatalogo()
-    const todas = useEncuestas()
+    const { categorias, tecnicos } = useCatalogo()
+    const { encuestas: todas } = useEncuestas()
     const { exito } = useToast()
     const ahora = useAhora()
 
@@ -70,12 +69,11 @@ function Satisfaccion() {
     const delPeriodo = encuestasDelPeriodo(todas, rango)
     const contestadas = delPeriodo.filter(respondida)
 
-    const tecnicos = listarTecnicos()
     const nombreTecnico = (id) => {
         const t = tecnicos.find((x) => x.id === id)
         return t ? `${t.nombres} ${t.apellidos}` : id
     }
-    const nombreCategoria = (id) => (categorias.find((c) => c.id === id) ?? { nombre: id }).nombre
+    const nombreCategoria = (id) => nombreDeCategoria(categorias, id)
 
     const porTecnico = promediosPor(delPeriodo, 'tecnicoId').sort((a, b) => b.encuestas - a.encuestas)
     const porCategoria = promediosPor(delPeriodo, 'categoriaId').sort((a, b) => a.general - b.general)

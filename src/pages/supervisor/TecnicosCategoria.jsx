@@ -3,13 +3,12 @@ import ModalInvitarTecnico from '../../components/tecnicos/ModalInvitarTecnico'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
 import { useToast } from '../../hooks/useToast'
-import { guardarMatriz, listarTecnicos, nombreDeCategoria } from '../../services/catalogoService'
-import { cargaDe } from '../../services/ticketsService'
+import { nombreDeCategoria } from '../../utils/catalogo'
+import { cargaDe } from '../../utils/tickets'
 import { categoriasConAbiertos } from '../../utils/conteos'
 import './catalogo.css'
 import './tecnicos.css'
 
-// La categoría con más tickets por técnico habilitado, si tiene pocos técnicos.
 function buscarAdvertencia(categorias, tecnicos) {
     const candidatas = categorias
         .filter((c) => c.estado === 'activa')
@@ -29,11 +28,13 @@ function buscarAdvertencia(categorias, tecnicos) {
 }
 
 function TecnicosCategoria() {
-    const { exito } = useToast()
-    const tickets = useTickets()
-    const categorias = categoriasConAbiertos(useCatalogo().categorias, tickets)
-    const [tecnicos, setTecnicos] = useState(listarTecnicos)
-    const [guardados, setGuardados] = useState(() => JSON.stringify(listarTecnicos()))
+    const { exito, error } = useToast()
+    const { tickets } = useTickets()
+    const catalogo = useCatalogo()
+    const categorias = categoriasConAbiertos(catalogo.categorias, tickets)
+    const [tecnicos, setTecnicos] = useState(() => catalogo.tecnicos)
+    const [guardados, setGuardados] = useState(() => JSON.stringify(catalogo.tecnicos))
+    const [guardando, setGuardando] = useState(false)
     const [invitando, setInvitando] = useState(false)
 
     const hayCambios = JSON.stringify(tecnicos) !== guardados
@@ -52,8 +53,14 @@ function TecnicosCategoria() {
         )
     }
 
-    function guardar() {
-        guardarMatriz(tecnicos)
+    async function guardar() {
+        setGuardando(true)
+        const resultado = await catalogo.guardarMatriz(tecnicos)
+        setGuardando(false)
+        if (!resultado.ok) {
+            error(resultado.mensaje)
+            return
+        }
         setGuardados(JSON.stringify(tecnicos))
         exito('Guardamos la matriz de técnicos por categoría.')
     }
@@ -69,7 +76,7 @@ function TecnicosCategoria() {
                 </div>
                 <div className="page-actions">
                     <button className="btn btn-secondary" onClick={() => setInvitando(true)}>Invitar técnico</button>
-                    <button className="btn btn-primary" onClick={guardar}>Guardar matriz</button>
+                    <button className="btn btn-primary" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar matriz'}</button>
                 </div>
             </div>
 

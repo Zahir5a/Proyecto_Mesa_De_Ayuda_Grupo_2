@@ -1,7 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-// Ventana de confirmación para acciones destructivas. Usa la etiqueta nativa <dialog>:
-// oscurece el fondo, mantiene el foco dentro y se cierra con la tecla Esc.
 function ConfirmDialog({
     abierto,
     titulo,

@@ -1,19 +1,15 @@
-// src/components/categorias/TablaCategoria.jsx
 import { useState } from 'react'
 import Paginacion from '../ui/Paginacion'
-import { PRIORIDADES } from '../../data/contenidoPublico'
+import { useCatalogo } from '../../hooks/useCatalogo'
+import { nombrePrioridad } from '../../utils/catalogo'
 import './TablaCategoria.css'
 
 const FILAS_POR_PAGINA = 13
 
-function nombrePrioridad(id) {
-  return PRIORIDADES.find(p => p.id === id).nombre
-}
-
 function TablaCategoria({ categorias, busqueda, soloActivas, prioridad, onEditar, onCambiarEstado }) {
   const [paginaActual, setPaginaActual] = useState(1)
+  const { prioridades } = useCatalogo()
 
-  // 1. Filtros: una fila se muestra si cumple búsqueda, estado y prioridad
   const texto = busqueda.trim().toLowerCase()
 
   function cumple(item, activaEfectiva) {
@@ -23,8 +19,6 @@ function TablaCategoria({ categorias, busqueda, soloActivas, prioridad, onEditar
     return true
   }
 
-  // 2. Aplanar el árbol en una sola lista. Una categoría también se muestra si alguna
-  // de sus subcategorías cumple, para que la subcategoría no quede sin contexto.
   const filas = []
   categorias.forEach(cat => {
     const activaCat = cat.estado === 'activa'
@@ -38,10 +32,8 @@ function TablaCategoria({ categorias, busqueda, soloActivas, prioridad, onEditar
     })
   })
 
-  // 3. Paginación
   const totalFilas = filas.length
   const totalPaginas = Math.max(1, Math.ceil(totalFilas / FILAS_POR_PAGINA))
-  // Si los filtros dejan menos páginas, volvemos a la última que exista
   const pagina = Math.min(paginaActual, totalPaginas)
   const inicio = (pagina - 1) * FILAS_POR_PAGINA
   const filasPagina = filas.slice(inicio, inicio + FILAS_POR_PAGINA)
@@ -77,7 +69,7 @@ function TablaCategoria({ categorias, busqueda, soloActivas, prioridad, onEditar
               </td>
               <td>
                 <span className={`badge prioridad-${fila.prioridad}`}>
-                  {nombrePrioridad(fila.prioridad)}
+                  {nombrePrioridad(prioridades, fila.prioridad)}
                 </span>
               </td>
               <td>{fila.tiempoEsperado} h hábiles</td>
@@ -106,7 +98,6 @@ function TablaCategoria({ categorias, busqueda, soloActivas, prioridad, onEditar
         </tbody>
       </table>
 
-      {/* Footer con paginación */}
       <div className="tabla-footer">
         <span className="tabla-info">
           Mostrando {filasPagina.length} de {totalFilas} filas · {totalCategorias} categorías y {totalSubcategorias} subcategorías

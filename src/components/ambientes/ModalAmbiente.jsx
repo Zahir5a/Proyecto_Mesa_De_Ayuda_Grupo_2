@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFormulario } from '../../hooks/useFormulario'
-import { TIPOS_AMBIENTE } from '../../services/catalogoService'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import Campo from '../ui/Campo'
-
-const TIPOS = TIPOS_AMBIENTE.map((tipo) => ({ valor: tipo, etiqueta: tipo }))
 
 function validar(v) {
     const errores = {}
@@ -26,8 +24,9 @@ function validar(v) {
     return errores
 }
 
-// Formulario dentro del modal. Se crea de nuevo cada vez que el modal se abre, así empieza limpio.
 function FormularioAmbiente({ ambiente, onGuardar, onCancelar }) {
+    const { tiposAmbiente } = useCatalogo()
+    const tipos = tiposAmbiente.map((tipo) => ({ valor: tipo, etiqueta: tipo }))
     const form = useFormulario(
         {
             codigo: ambiente ? ambiente.codigo : '',
@@ -40,13 +39,18 @@ function FormularioAmbiente({ ambiente, onGuardar, onCancelar }) {
         validar
     )
     const [codigoRepetido, setCodigoRepetido] = useState(false)
+    const [guardando, setGuardando] = useState(false)
 
-    function enviar(e) {
+    async function enviar(e) {
         e.preventDefault()
         if (form.validarTodo() > 0) return
 
-        const resultado = onGuardar(form.valores)
-        if (!resultado.ok) setCodigoRepetido(true)
+        setGuardando(true)
+        const resultado = await onGuardar(form.valores)
+        if (!resultado.ok) {
+            setGuardando(false)
+            if (resultado.motivo === 'codigo_repetido') setCodigoRepetido(true)
+        }
     }
 
     const codigo = form.campo('codigo')
@@ -57,7 +61,7 @@ function FormularioAmbiente({ ambiente, onGuardar, onCancelar }) {
                 <Campo etiqueta="Código" placeholder="H-212" autoFocus {...codigo}
                     onChange={(e) => { setCodigoRepetido(false); codigo.onChange(e) }}
                     error={codigo.error || (codigoRepetido ? 'Ya existe un ambiente con ese código.' : undefined)} />
-                <Campo etiqueta="Tipo" tipo="select" placeholder="Selecciona…" opciones={TIPOS} {...form.campo('tipo')} />
+                <Campo etiqueta="Tipo" tipo="select" placeholder="Selecciona…" opciones={tipos} {...form.campo('tipo')} />
                 <Campo etiqueta="Pabellón" placeholder="H" {...form.campo('pabellon')} />
                 <Campo etiqueta="Piso" tipo="number" min="1" placeholder="2" {...form.campo('piso')} />
                 <Campo etiqueta="Sede" {...form.campo('sede')} />
@@ -65,13 +69,12 @@ function FormularioAmbiente({ ambiente, onGuardar, onCancelar }) {
             </div>
             <div className="modal__acciones">
                 <button type="button" className="boton" onClick={onCancelar}>Cancelar</button>
-                <button type="submit" className="boton boton--primario">Guardar ambiente</button>
+                <button type="submit" className="boton boton--primario" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar ambiente'}</button>
             </div>
         </form>
     )
 }
 
-// Ventana para registrar (ambiente = null) o editar un ambiente.
 function ModalAmbiente({ abierto, ambiente, onGuardar, onCancelar }) {
     const ref = useRef(null)
 
@@ -97,7 +100,7 @@ function ModalAmbiente({ abierto, ambiente, onGuardar, onCancelar }) {
             </div>
             {abierto && (
                 <FormularioAmbiente
-                    key={ambiente ? ambiente.codigo : 'nuevo'}
+                    key={ambiente ? ambiente.id : 'nuevo'}
                     ambiente={ambiente}
                     onGuardar={onGuardar}
                     onCancelar={onCancelar}

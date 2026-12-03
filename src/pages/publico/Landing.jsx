@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom'
-import { CONTACTO, PRIORIDADES } from '../../data/contenidoPublico'
+import { CONTACTO } from '../../data/contenidoPublico'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import './publico.css'
 
-const TIEMPOS = PRIORIDADES
-    .map((p, i) => (i === 0 ? p.nombre : p.nombre.toLowerCase()) + ' ' + p.horas + ' h')
-    .join(' · ')
+function textoTiempos(prioridades) {
+    if (prioridades.length === 0) return 'Consultando los tiempos de atención…'
+    return prioridades.map((p, i) => (i === 0 ? p.nombre : p.nombre.toLowerCase()) + ' ' + p.horas + ' h').join(' · ') + ' hábiles.'
+}
 
 const TARJETAS = [
     {
@@ -15,7 +17,7 @@ const TARJETAS = [
         titulo: 'Cómo se prioriza',
         texto: 'Crítica, alta, media y baja según el impacto en clases y en la seguridad.',
     },
-    { titulo: 'Tiempo de atención', texto: TIEMPOS + ' hábiles.' },
+    { titulo: 'Tiempo de atención', texto: null },
     {
         titulo: 'Emergencias',
         texto: 'Fugas de agua o riesgo eléctrico: llama al anexo ' + CONTACTO.anexoEmergencias + ' y registra el ticket después.',
@@ -24,6 +26,8 @@ const TARJETAS = [
 ]
 
 function Landing() {
+    const { prioridades } = useCatalogo()
+
     return (
         <div>
             <section className="tarjeta hero">
@@ -49,7 +53,7 @@ function Landing() {
                 {TARJETAS.map((t) => (
                     <article key={t.titulo} className={t.destacada ? 'tarjeta info-tarjeta info-tarjeta--destacada' : 'tarjeta info-tarjeta'}>
                         <h2>{t.titulo}</h2>
-                        <p className="texto-aux">{t.texto}</p>
+                        <p className="texto-aux">{t.texto ?? textoTiempos(prioridades)}</p>
                     </article>
                 ))}
             </section>

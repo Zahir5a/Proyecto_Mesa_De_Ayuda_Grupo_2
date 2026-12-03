@@ -1,6 +1,5 @@
 import { ETIQUETA_FUERZA, fuerzaPassword } from '../../utils/validaciones'
 
-// Tres barras que se llenan según qué tan segura es la contraseña escrita.
 function IndicadorFuerza({ password }) {
     const nivel = fuerzaPassword(password)
 

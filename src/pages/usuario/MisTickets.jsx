@@ -6,9 +6,9 @@ import { ESTADOS } from '../../data/tickets'
 import { useAuth } from '../../hooks/useAuth'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useTickets } from '../../hooks/useTickets'
-import { estaEnCurso, ticketsDeUsuario } from '../../services/ticketsService'
+import { estaEnCurso, ticketsDeUsuario } from '../../utils/tickets'
 import { formatearFecha } from '../../utils/formato'
-import '../../components/categorias/TablaCategoria.css' // tabla y pie de tabla compartidos con el catálogo
+import '../../components/categorias/TablaCategoria.css'
 import '../../components/ui/estadoVacio.css'
 import './tickets.css'
 
@@ -26,7 +26,8 @@ function MisTickets() {
     const { usuario } = useAuth()
     const { categorias } = useCatalogo()
     const navigate = useNavigate()
-    const propios = ticketsDeUsuario(useTickets(), usuario.id)
+    const { tickets } = useTickets()
+    const propios = ticketsDeUsuario(tickets, usuario.id)
 
     const [filtros, setFiltros] = useState(SIN_FILTROS)
     const [paginaActual, setPaginaActual] = useState(1)
@@ -46,12 +47,12 @@ function MisTickets() {
             if (texto && !t.codigo.toLowerCase().includes(texto)) return false
             if (filtros.estado === 'en_curso' && !estaEnCurso(t)) return false
             if (filtros.estado !== 'todos' && filtros.estado !== 'en_curso' && t.estado !== filtros.estado) return false
-            if (desde && new Date(t.registradoEn) < desde) return false
-            if (hasta && new Date(t.registradoEn) > hasta) return false
+            if (desde && new Date(t.createdAt) < desde) return false
+            if (hasta && new Date(t.createdAt) > hasta) return false
             if (filtros.categoriaId !== 'todas' && t.categoriaId !== filtros.categoriaId) return false
             return true
         })
-        .sort((a, b) => new Date(b.registradoEn) - new Date(a.registradoEn))
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
 
     const totalPaginas = Math.max(1, Math.ceil(filtrados.length / FILAS_POR_PAGINA))
     const pagina = Math.min(paginaActual, totalPaginas)
@@ -59,7 +60,6 @@ function MisTickets() {
     const filasPagina = filtrados.slice(inicio, inicio + FILAS_POR_PAGINA)
     const enCurso = propios.filter(estaEnCurso).length
 
-    // Sin ningún ticket: se invita a registrar el primero
     if (propios.length === 0) {
         return (
             <div>
@@ -104,7 +104,7 @@ function MisTickets() {
                         onChange={(e) => cambiarFiltro('hasta', e.target.value)} />
                 </label>
                 <select className="tickets__control" aria-label="Filtrar por categoría" value={filtros.categoriaId}
-                    onChange={(e) => cambiarFiltro('categoriaId', e.target.value)}>
+                    onChange={(e) => cambiarFiltro('categoriaId', e.target.value === 'todas' ? 'todas' : Number(e.target.value))}>
                     <option value="todas">Categoría: todas</option>
                     {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 </select>
@@ -141,7 +141,7 @@ function MisTickets() {
                                     <td>{t.asunto}</td>
                                     <td className="celda-suave">{nombreSubcategoria(categorias, t)}</td>
                                     <td className="codigo">{t.ambiente}</td>
-                                    <td className="celda-suave">{formatearFecha(t.registradoEn)}</td>
+                                    <td className="celda-suave">{formatearFecha(t.createdAt)}</td>
                                     <td><Etiqueta tipo="prioridad" valor={t.prioridad} /></td>
                                     <td><Etiqueta tipo="estado" valor={t.estado} /></td>
                                 </tr>

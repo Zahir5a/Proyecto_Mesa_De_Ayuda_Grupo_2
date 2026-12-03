@@ -4,7 +4,6 @@ import { CONTACTO } from '../../data/contenidoPublico'
 import { ACCESO_PRINCIPAL, ETIQUETA_ROL, EXCLUSIVO_DE, buscarItem } from '../../data/navegacion'
 import './errores.css'
 
-// Vista 403: se dibuja dentro del marco con menú, en lugar de la pantalla que se intentó abrir.
 function AccesoDenegado({ rolesPermitidos = [] }) {
     const { usuario } = useAuth()
     const { pathname } = useLocation()

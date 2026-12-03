@@ -3,8 +3,6 @@ import { ToastContext } from './toast-context'
 
 const DURACION_MS = 5000
 
-// Avisos flotantes de resultado ("Cuenta creada", "Cambios guardados").
-// El enunciado exige notificar el resultado de toda operación de escritura.
 function ToastProvider({ children }) {
     const [toasts, setToasts] = useState([])
     const contador = useRef(0)
